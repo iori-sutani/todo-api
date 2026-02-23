@@ -20,9 +20,15 @@ func (h *TodoHandler) GetTodos(c *gin.Context) {
 	search := c.Query("search")
 	//クエリパラメータが存在する場合の処理。
 	if search != "" {
-		h.DB.Where("title LIKE ?", "%"+search+"%").Find(&todos)
+		if err := h.DB.Where("title LIKE ?", "%"+search+"%").Find(&todos).Error; err != nil {
+			c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
+			return
+		}
 	} else {
-		h.DB.Find(&todos)
+		if err := h.DB.Find(&todos).Error; err != nil {
+			c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
+			return
+		}
 	}
 	// クエリパラメータが存在しないならすべてのTodoを返す。
 	c.JSON(200, gin.H{
@@ -37,7 +43,10 @@ func (h *TodoHandler) CreateTodo(c *gin.Context) {
 		c.JSON(400, gin.H{"不正なリクエスト": err.Error()})
 		return
 	}
-	h.DB.Create(&newTodo)
+	if err := h.DB.Create(&newTodo).Error; err != nil {
+		c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
+		return
+	}
 	c.Status(204)
 }
 
@@ -55,7 +64,10 @@ func (h *TodoHandler) UpdateTodo(c *gin.Context) {
 		return
 	}
 	updatedTodo.Model.ID = uint(id)
-	h.DB.Save(&updatedTodo)
+	if err := h.DB.Save(&updatedTodo).Error; err != nil {
+		c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
+		return
+	}
 	c.Status(204)
 }
 
@@ -67,6 +79,9 @@ func (h *TodoHandler) DeleteTodo(c *gin.Context) {
 		c.JSON(404, gin.H{"指定されたTodoが見つかりませんでした": "IDが存在しません"})
 		return
 	}
-	h.DB.Delete(&todo)
+	if err := h.DB.Delete(&todo).Error; err != nil {
+		c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
+		return
+	}
 	c.Status(204)
 }
