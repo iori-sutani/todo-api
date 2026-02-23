@@ -1,5 +1,13 @@
 # Todo API
 
+## 生成AIの使用について
+
+本実装において、Claude（Anthropic）を使用しました。
+コードの実装は自身で行い、詰まった箇所についてはヒントをもらいながら進めました。
+コードの生成そのものではなく、学習・理解を補助する目的での使用です。
+
+---
+
 ## 考察
 
 ### 技術の選定理由
@@ -53,16 +61,17 @@ go run main.go
 
 ### APIエンドポイント
 
-| メソッド | エンドポイント | 説明 |
-| -------- | -------------- | ---- |
+| メソッド | エンドポイント | 説明                                                |
+| -------- | -------------- | --------------------------------------------------- |
 | GET      | /todos         | TODO一覧取得（`?search=キーワード` で部分一致検索） |
-| POST     | /todos         | TODO作成 |
-| PUT      | /todos/:id     | TODO更新 |
-| DELETE   | /todos/:id     | TODO削除 |
+| POST     | /todos         | TODO作成                                            |
+| PUT      | /todos/:id     | TODO更新                                            |
+| DELETE   | /todos/:id     | TODO削除                                            |
 
 ### 動作確認
 
 **TODO作成**
+
 ```bash
 curl -X POST http://localhost:8080/todos \
   -H "Content-Type: application/json" \
@@ -70,16 +79,19 @@ curl -X POST http://localhost:8080/todos \
 ```
 
 **TODO一覧取得**
+
 ```bash
 curl http://localhost:8080/todos
 ```
 
 **TODO検索**
+
 ```bash
 curl http://localhost:8080/todos?search=買い物
 ```
 
 **TODO更新**
+
 ```bash
 curl -X PUT http://localhost:8080/todos/1 \
   -H "Content-Type: application/json" \
@@ -87,6 +99,7 @@ curl -X PUT http://localhost:8080/todos/1 \
 ```
 
 **TODO削除**
+
 ```bash
 curl -X DELETE http://localhost:8080/todos/1
 ```
