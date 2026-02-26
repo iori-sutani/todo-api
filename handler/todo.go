@@ -39,7 +39,7 @@ func (h *TodoHandler) GetTodos(c *gin.Context) {
 // Post /todos用のハンドラー
 func (h *TodoHandler) CreateTodo(c *gin.Context) {
 	var newTodo models.Todo
-	if err := c.BindJSON(&newTodo); err != nil {
+	if err := c.ShouldBindJSON(&newTodo); err != nil {
 		c.JSON(400, gin.H{"不正なリクエスト": err.Error()})
 		return
 	}
