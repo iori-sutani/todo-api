@@ -53,8 +53,8 @@ func (h *TodoHandler) CreateTodo(c *gin.Context) {
 // Put /todos/:id用のハンドラー
 func (h *TodoHandler) UpdateTodo(c *gin.Context) {
 	var updatedTodo models.Todo
-	if err := c.BindJSON(&updatedTodo); err != nil {
-		c.JSON(404, gin.H{"指定されたTodoが見つかりませんでした": err.Error()})
+	if err := c.ShouldBindJSON(&updatedTodo); err != nil {
+		c.JSON(400, gin.H{"不正なリクエスト": err.Error()})
 		return
 	}
 	id, _ := strconv.Atoi(c.Param("id"))
