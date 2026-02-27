@@ -82,6 +82,80 @@ func TestGetTodos(t *testing.T) {
 	}
 }
 
+// TestGetTodos_search は GET /todos?search=キーワード の正常系テスト。
+// search クエリパラメータがある場合の分岐（LIKE 検索）を確認する。
+func TestGetTodos_search(t *testing.T) {
+	db, mock := setupMockDB(t)
+	h := &handler.TodoHandler{DB: db}
+
+	rows := sqlmock.NewRows([]string{"id", "title", "created_at", "updated_at", "deleted_at"}).
+		AddRow(1, "買い物をする", time.Now(), time.Now(), nil)
+	// search ありのとき WHERE title LIKE が付く
+	mock.ExpectQuery(`SELECT \* FROM "todos" WHERE title LIKE`).WillReturnRows(rows)
+
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request, _ = http.NewRequest("GET", "/todos?search=買い物", nil)
+
+	h.GetTodos(c)
+
+	if w.Code != 200 {
+		t.Errorf("期待したステータスコード: 200, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("mock の期待が満たされませんでした: %v", err)
+	}
+}
+
+// TestGetTodos_DBエラー は GET /todos でDBエラーが発生したときの異常系テスト。
+func TestGetTodos_DBエラー(t *testing.T) {
+	db, mock := setupMockDB(t)
+	h := &handler.TodoHandler{DB: db}
+
+	// DB がエラーを返すように設定する（WillReturnRows の代わりに WillReturnError）
+	mock.ExpectQuery(`SELECT \* FROM "todos"`).WillReturnError(errors.New("DB接続エラー"))
+
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request, _ = http.NewRequest("GET", "/todos", nil)
+
+	h.GetTodos(c)
+
+	// DB エラーのとき handler は 503 を返す
+	if w.Code != 503 {
+		t.Errorf("期待したステータスコード: 503, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("mock の期待が満たされませんでした: %v", err)
+	}
+}
+
+// TestGetTodos_search_DBエラー は GET /todos?search=キーワード でDBエラーが発生したときの異常系テスト。
+func TestGetTodos_search_DBエラー(t *testing.T) {
+	db, mock := setupMockDB(t)
+	h := &handler.TodoHandler{DB: db}
+
+	// DB がエラーを返すように設定する（WillReturnRows の代わりに WillReturnError）
+	mock.ExpectQuery(`SELECT \* FROM "todos" WHERE title LIKE`).WillReturnError(errors.New("DB接続エラー"))
+
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request, _ = http.NewRequest("GET", "/todos?search=買い物", nil)
+
+	h.GetTodos(c)
+
+	// DB エラーのとき handler は 503 を返す
+	if w.Code != 503 {
+		t.Errorf("期待したステータスコード: 503, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("mock の期待が満たされませんでした: %v", err)
+	}
+}
+
 // TestCreateTodo は POST /todos の正常系テスト。
 func TestCreateTodo(t *testing.T) {
 	db, mock := setupMockDB(t)
@@ -117,30 +191,6 @@ func TestCreateTodo(t *testing.T) {
 	}
 }
 
-// TestGetTodos_DBエラー は GET /todos でDBエラーが発生したときの異常系テスト。
-func TestGetTodos_DBエラー(t *testing.T) {
-	db, mock := setupMockDB(t)
-	h := &handler.TodoHandler{DB: db}
-
-	// DB がエラーを返すように設定する（WillReturnRows の代わりに WillReturnError）
-	mock.ExpectQuery(`SELECT \* FROM "todos"`).WillReturnError(errors.New("DB接続エラー"))
-
-	gin.SetMode(gin.TestMode)
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Request, _ = http.NewRequest("GET", "/todos", nil)
-
-	h.GetTodos(c)
-
-	// DB エラーのとき handler は 503 を返す
-	if w.Code != 503 {
-		t.Errorf("期待したステータスコード: 503, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("mock の期待が満たされませんでした: %v", err)
-	}
-}
-
 // TestCreateTodo_無効なJSON は POST /todos に不正な JSON を送ったときの異常系テスト。
 func TestCreateTodo_無効なJSON(t *testing.T) {
 	db, _ := setupMockDB(t)
@@ -162,32 +212,6 @@ func TestCreateTodo_無効なJSON(t *testing.T) {
 	// BindJSON の失敗時 handler は 400 を返す
 	if w.Code != 400 {
 		t.Errorf("期待したステータスコード: 400, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestGetTodos_search は GET /todos?search=キーワード の正常系テスト。
-// search クエリパラメータがある場合の分岐（LIKE 検索）を確認する。
-func TestGetTodos_search(t *testing.T) {
-	db, mock := setupMockDB(t)
-	h := &handler.TodoHandler{DB: db}
-
-	rows := sqlmock.NewRows([]string{"id", "title", "created_at", "updated_at", "deleted_at"}).
-		AddRow(1, "買い物をする", time.Now(), time.Now(), nil)
-	// search ありのとき WHERE title LIKE が付く
-	mock.ExpectQuery(`SELECT \* FROM "todos" WHERE title LIKE`).WillReturnRows(rows)
-
-	gin.SetMode(gin.TestMode)
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Request, _ = http.NewRequest("GET", "/todos?search=買い物", nil)
-
-	h.GetTodos(c)
-
-	if w.Code != 200 {
-		t.Errorf("期待したステータスコード: 200, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("mock の期待が満たされませんでした: %v", err)
 	}
 }
 
@@ -304,25 +328,32 @@ func TestUpdateTodo_存在しないID(t *testing.T) {
 	}
 }
 
-// TestDeleteTodo_存在しないID は DELETE /todos/:id に存在しない ID を指定したときの異常系テスト。
-func TestDeleteTodo_存在しないID(t *testing.T) {
+// TestUpdateTodo_DBエラー は PUT /todos/:id で UPDATE に失敗したときの異常系テスト。
+func TestUpdateTodo_DBエラー(t *testing.T) {
 	db, mock := setupMockDB(t)
 	h := &handler.TodoHandler{DB: db}
 
-	// First が「レコードが見つからない」エラーを返すように設定する
-	mock.ExpectQuery(`SELECT \* FROM "todos"`).WillReturnError(gorm.ErrRecordNotFound)
+	rows := sqlmock.NewRows([]string{"id", "title", "created_at", "updated_at", "deleted_at"}).
+		AddRow(1, "買い物をする", time.Now(), time.Now(), nil)
+	mock.ExpectQuery(`SELECT \* FROM "todos"`).WillReturnRows(rows)
+	mock.ExpectBegin()
+	// Save は全フィールドを UPDATE するため WithArgs は省略して柔軟に受け付ける
+	mock.ExpectExec(`UPDATE "todos"`).
+		WillReturnError(errors.New("DB更新エラー"))
+	mock.ExpectRollback()
 
 	gin.SetMode(gin.TestMode)
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
-	c.Request, _ = http.NewRequest("DELETE", "/todos/999", nil)
-	c.Params = gin.Params{{Key: "id", Value: "999"}}
+	body := strings.NewReader(`{"title":"新しいタイトル"}`)
+	c.Request, _ = http.NewRequest("PUT", "/todos/1", body)
+	c.Request.Header.Set("Content-Type", "application/json")
+	c.Params = gin.Params{{Key: "id", Value: "1"}}
 
-	h.DeleteTodo(c)
+	h.UpdateTodo(c)
 
-	// レコードが見つからないとき handler は 404 を返す
-	if w.Code != 404 {
-		t.Errorf("期待したステータスコード: 404, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
+	if w.Code != 503 {
+		t.Errorf("期待したステータスコード: 503, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("mock の期待が満たされませんでした: %v", err)
@@ -360,6 +391,61 @@ func TestDeleteTodo(t *testing.T) {
 
 	if c.Writer.Status() != 204 {
 		t.Errorf("期待したステータスコード: 204, 実際: %d\nレスポンス: %s", c.Writer.Status(), w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("mock の期待が満たされませんでした: %v", err)
+	}
+}
+
+// TestDeleteTodo_存在しないID は DELETE /todos/:id に存在しない ID を指定したときの異常系テスト。
+func TestDeleteTodo_存在しないID(t *testing.T) {
+	db, mock := setupMockDB(t)
+	h := &handler.TodoHandler{DB: db}
+
+	// First が「レコードが見つからない」エラーを返すように設定する
+	mock.ExpectQuery(`SELECT \* FROM "todos"`).WillReturnError(gorm.ErrRecordNotFound)
+
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request, _ = http.NewRequest("DELETE", "/todos/999", nil)
+	c.Params = gin.Params{{Key: "id", Value: "999"}}
+
+	h.DeleteTodo(c)
+
+	// レコードが見つからないとき handler は 404 を返す
+	if w.Code != 404 {
+		t.Errorf("期待したステータスコード: 404, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("mock の期待が満たされませんでした: %v", err)
+	}
+}
+
+// TestDeleteTodo_DBエラー は DELETE /todos/:id で UPDATE に失敗したときの異常系テスト。
+func TestDeleteTodo_DBエラー(t *testing.T) {
+	db, mock := setupMockDB(t)
+	h := &handler.TodoHandler{DB: db}
+
+	rows := sqlmock.NewRows([]string{"id", "title", "created_at", "updated_at", "deleted_at"}).
+		AddRow(1, "買い物をする", time.Now(), time.Now(), nil)
+	mock.ExpectQuery(`SELECT \* FROM "todos"`).WillReturnRows(rows)
+	mock.ExpectBegin()
+	mock.ExpectExec(`UPDATE "todos" SET "deleted_at"`).
+		WithArgs(sqlmock.AnyArg(), 1).
+		WillReturnError(errors.New("DB更新エラー"))
+	mock.ExpectRollback()
+
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request, _ = http.NewRequest("DELETE", "/todos/1", nil)
+	c.Params = gin.Params{{Key: "id", Value: "1"}}
+
+	h.DeleteTodo(c)
+
+	if w.Code != 503 {
+		t.Errorf("期待したステータスコード: 503, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("mock の期待が満たされませんでした: %v", err)
