@@ -10,11 +10,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// TodoHandlerはTodoに関するハンドラーをまとめた構造体
 type TodoHandler struct {
 	DB *gorm.DB
 }
 
 // Get /todos用のハンドラー
+// hはレシーバーで、ポインタ型のTodoHandlerを受け取る。->h.DBと書くとTodoHandlerが持っているDB接続を使える。
+// h.DBを言う形でDB接続を使いまわせるというメリットがある。
+// cはGinがリクエスト/レスポンスの情報をまとめたものでルーターが渡してくれる。->c.~~~と書くことでリクエストの情報を取得したり、レスポンスを返したりできる。
 func (h *TodoHandler) GetTodos(c *gin.Context) {
 	var todos []models.Todo
 	search := c.Query("search")
