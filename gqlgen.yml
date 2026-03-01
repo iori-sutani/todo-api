@@ -1,0 +1,23 @@
+# gqlgen.yml
+# go run github.com/99designs/gqlgen generate を実行->どこに生成するかを指定するファイル
+
+# スキーマファイルの場所
+schema:
+  - graph/schema.graphqls
+
+# 自動生成コードの出力先
+exec:
+  filename: graph/generated/generated.go
+  package: generated
+
+# GraphQl用の型の出力先
+model:
+  filename: graph/model/models_gen.go
+  package: model
+
+# リゾルバの出力先
+resolver:
+  layout: follow-schema
+  dir: graph
+  package: graph
+  filename_template: "{name}.resolvers.go"
