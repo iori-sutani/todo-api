@@ -1,0 +1,21 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+server
+
+# Build output
+/bin/
+
+# Test binary
+*.test
+*.out
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
+.idea/
