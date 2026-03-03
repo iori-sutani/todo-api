@@ -32,7 +32,7 @@ zenn:
 
 - [単体テストの始め方/作り方](https://zenn.dev/toms74209200/articles/first-step-unit-testing)
 - [Go × GraphQLをはじめからていねいに](https://zenn.dev/gemcook/articles/7b278f2318bd3a)
-- [Go言語で学ぶ Webアプリケーション開発4：[デプロイ & DB負荷対策](https://zenn.dev/gemcook/articles/7b278f2318bd3a)
+- [Go言語で学ぶ Webアプリケーション開発4：[デプロイ & DB負荷対策]](https://zenn.dev/gemcook/articles/7b278f2318bd3a)
 
 ---
 
