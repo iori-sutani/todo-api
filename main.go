@@ -36,6 +36,7 @@ func main() {
 	r := gin.Default()
 
 	r.GET("/todos", h.GetTodos)
+	r.GET("/todos/:id", h.GetTodoByID)
 	r.POST("/todos", h.CreateTodo)
 	r.PUT("/todos/:id", h.UpdateTodo)
 	r.DELETE("/todos/:id", h.DeleteTodo)

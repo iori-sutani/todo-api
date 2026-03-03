@@ -20,6 +20,7 @@ func main() {
 	// 各サブコマンドをルートに登録。
 	rootCmd.AddCommand(addCmd())
 	rootCmd.AddCommand(listCmd())
+	rootCmd.AddCommand(getCmd())
 	rootCmd.AddCommand(updateCmd())
 	rootCmd.AddCommand(deleteCmd())
 
@@ -82,6 +83,32 @@ func listCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&search, "search", "", "タイトルで部分一致検索")
 	return cmd
+}
+
+// todo get <id>
+func getCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "get <id>",
+		Short: "TODOをIDで取得する",
+		Args:  cobra.ExactArgs(1), // idの引数を1つだけ受け取る。
+		Run: func(cmd *cobra.Command, args []string) {
+			id := args[0]
+			resp, err := http.Get(baseURL + "/todos/" + id)
+			if err != nil {
+				fmt.Println("エラー:", err)
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode == 404 {
+				fmt.Println("TODOが見つかりませんでした")
+				return
+			}
+			var result map[string]interface{}
+			json.NewDecoder(resp.Body).Decode(&result)
+			todo := result["todo"].(map[string]interface{})
+			fmt.Printf("id:%v  %v\n", todo["ID"], todo["title"])
+		},
+	}
 }
 
 // todo update <id> <new-title>

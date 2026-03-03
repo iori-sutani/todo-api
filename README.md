@@ -118,6 +118,7 @@ go run main.go
 | メソッド | エンドポイント | 説明                                                |
 | -------- | -------------- | --------------------------------------------------- |
 | GET      | /todos         | TODO一覧取得（`?search=キーワード` で部分一致検索） |
+| GET      | /todos/:id     | TODOをIDで取得                                      |
 | POST     | /todos         | TODO作成                                            |
 | PUT      | /todos/:id     | TODO更新                                            |
 | DELETE   | /todos/:id     | TODO削除                                            |
@@ -149,6 +150,12 @@ go run ./cmd/todo list
 
 ```bash
 go run ./cmd/todo list --search 買い物
+```
+
+**TODO1件取得**
+
+```bash
+go run ./cmd/todo get 1
 ```
 
 **TODO更新**
@@ -260,6 +267,12 @@ curl http://localhost:8080/todos
 
 ```bash
 curl http://localhost:8080/todos?search=買い物
+```
+
+**TODO1件取得**
+
+```bash
+curl http://localhost:8080/todos/1
 ```
 
 **TODO更新**
