@@ -82,6 +82,30 @@ func TestGetTodos(t *testing.T) {
 	}
 }
 
+// TestGetTodos_DBエラー は GET /todos でDBエラーが発生したときの異常系テスト。
+func TestGetTodos_DBエラー(t *testing.T) {
+	db, mock := setupMockDB(t)
+	h := &handler.TodoHandler{DB: db}
+
+	// DB がエラーを返すように設定する（WillReturnRows の代わりに WillReturnError）
+	mock.ExpectQuery(`SELECT \* FROM "todos"`).WillReturnError(errors.New("DB接続エラー"))
+
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request, _ = http.NewRequest("GET", "/todos", nil)
+
+	h.GetTodos(c)
+
+	// DB エラーのとき handler は 503 を返す
+	if w.Code != 503 {
+		t.Errorf("期待したステータスコード: 503, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("mock の期待が満たされませんでした: %v", err)
+	}
+}
+
 // TestGetTodos_search は GET /todos?search=キーワード の正常系テスト。
 // search クエリパラメータがある場合の分岐（LIKE 検索）を確認する。
 func TestGetTodos_search(t *testing.T) {
@@ -108,30 +132,6 @@ func TestGetTodos_search(t *testing.T) {
 	}
 }
 
-// TestGetTodos_DBエラー は GET /todos でDBエラーが発生したときの異常系テスト。
-func TestGetTodos_DBエラー(t *testing.T) {
-	db, mock := setupMockDB(t)
-	h := &handler.TodoHandler{DB: db}
-
-	// DB がエラーを返すように設定する（WillReturnRows の代わりに WillReturnError）
-	mock.ExpectQuery(`SELECT \* FROM "todos"`).WillReturnError(errors.New("DB接続エラー"))
-
-	gin.SetMode(gin.TestMode)
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Request, _ = http.NewRequest("GET", "/todos", nil)
-
-	h.GetTodos(c)
-
-	// DB エラーのとき handler は 503 を返す
-	if w.Code != 503 {
-		t.Errorf("期待したステータスコード: 503, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("mock の期待が満たされませんでした: %v", err)
-	}
-}
-
 // TestGetTodos_search_DBエラー は GET /todos?search=キーワード でDBエラーが発生したときの異常系テスト。
 func TestGetTodos_search_DBエラー(t *testing.T) {
 	db, mock := setupMockDB(t)
@@ -146,6 +146,79 @@ func TestGetTodos_search_DBエラー(t *testing.T) {
 	c.Request, _ = http.NewRequest("GET", "/todos?search=買い物", nil)
 
 	h.GetTodos(c)
+
+	// DB エラーのとき handler は 503 を返す
+	if w.Code != 503 {
+		t.Errorf("期待したステータスコード: 503, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("mock の期待が満たされませんでした: %v", err)
+	}
+}
+
+func TestGetTodoByID(t *testing.T) {
+	db, mock := setupMockDB(t)
+	h := &handler.TodoHandler{DB: db}
+
+	rows := sqlmock.NewRows([]string{"id", "title", "created_at", "updated_at", "deleted_at"}).
+		AddRow(1, "買い物をする", time.Now(), time.Now(), nil)
+	mock.ExpectQuery(`SELECT \* FROM "todos"`).WillReturnRows(rows)
+
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request, _ = http.NewRequest("GET", "/todos/1", nil)
+	c.Params = gin.Params{{Key: "id", Value: "1"}}
+
+	h.GetTodoByID(c)
+
+	if w.Code != 200 {
+		t.Errorf("期待したステータスコード: 200, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("mock の期待が満たされませんでした: %v", err)
+	}
+}
+
+func TestGetTodoByID_存在しないID(t *testing.T) {
+	db, mock := setupMockDB(t)
+	h := &handler.TodoHandler{DB: db}
+
+	// DB が「レコードが見つからない」エラーを返すように設定する
+	mock.ExpectQuery(`SELECT \* FROM "todos"`).WillReturnError(gorm.ErrRecordNotFound)
+
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request, _ = http.NewRequest("GET", "/todos/1", nil)
+	c.Params = gin.Params{{Key: "id", Value: "1"}}
+
+	h.GetTodoByID(c)
+
+	// レコードが見つからないとき handler は 404 を返す
+	if w.Code != 404 {
+		t.Errorf("期待したステータスコード: 404, 実際: %d\nレスポンス: %s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("mock の期待が満たされませんでした: %v", err)
+	}
+}
+
+// TestGetTodoByID_DBエラー は GET /todos/:id でDBエラーが発生したときの異常系テスト。
+func TestGetTodoByID_DBエラー(t *testing.T) {
+	db, mock := setupMockDB(t)
+	h := &handler.TodoHandler{DB: db}
+
+	// DB がエラーを返すように設定する（WillReturnRows の代わりに WillReturnError）
+	mock.ExpectQuery(`SELECT \* FROM "todos"`).WillReturnError(errors.New("DB接続エラー"))
+
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request, _ = http.NewRequest("GET", "/todos/1", nil)
+	c.Params = gin.Params{{Key: "id", Value: "1"}}
+
+	h.GetTodoByID(c)
 
 	// DB エラーのとき handler は 503 を返す
 	if w.Code != 503 {
