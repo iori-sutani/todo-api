@@ -54,6 +54,7 @@ func (h *TodoHandler) GetTodoByID(c *gin.Context) {
 		} else {
 			c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
 		}
+		return
 	}
 	c.JSON(200, gin.H{
 		"todo": todo,
@@ -84,7 +85,11 @@ func (h *TodoHandler) UpdateTodo(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
 	var todo models.Todo
 	if err := h.DB.First(&todo, id).Error; err != nil {
-		c.JSON(404, gin.H{"指定されたTodoが見つかりませんでした": "IDが存在しません"})
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(404, gin.H{"指定されたTodoが見つかりませんでした": "IDが存在しません"})
+		} else {
+			c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
+		}
 		return
 	}
 	updatedTodo.Model.ID = uint(id)
@@ -100,7 +105,11 @@ func (h *TodoHandler) DeleteTodo(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
 	var todo models.Todo
 	if err := h.DB.First(&todo, id).Error; err != nil {
-		c.JSON(404, gin.H{"指定されたTodoが見つかりませんでした": "IDが存在しません"})
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(404, gin.H{"指定されたTodoが見つかりませんでした": "IDが存在しません"})
+		} else {
+			c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
+		}
 		return
 	}
 	if err := h.DB.Delete(&todo).Error; err != nil {
