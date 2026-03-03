@@ -82,7 +82,11 @@ func (h *TodoHandler) UpdateTodo(c *gin.Context) {
 		c.JSON(400, gin.H{"不正なリクエスト": err.Error()})
 		return
 	}
-	id, _ := strconv.Atoi(c.Param("id"))
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(400, gin.H{"不正なリクエスト": "IDは整数である必要があります"})
+		return
+	}
 	var todo models.Todo
 	if err := h.DB.First(&todo, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -102,7 +106,11 @@ func (h *TodoHandler) UpdateTodo(c *gin.Context) {
 
 // Delete /todos/:id用のハンドラー
 func (h *TodoHandler) DeleteTodo(c *gin.Context) {
-	id, _ := strconv.Atoi(c.Param("id"))
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(400, gin.H{"不正なリクエスト": "IDは整数である必要があります"})
+		return
+	}
 	var todo models.Todo
 	if err := h.DB.First(&todo, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
