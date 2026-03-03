@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"strconv"
 
 	"gorm.io/gorm"
@@ -37,6 +38,25 @@ func (h *TodoHandler) GetTodos(c *gin.Context) {
 	// クエリパラメータが存在しないならすべてのTodoを返す。
 	c.JSON(200, gin.H{
 		"todos": todos,
+	})
+}
+
+func (h *TodoHandler) GetTodoByID(c *gin.Context) {
+	var todo models.Todo
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(400, gin.H{"不正なリクエスト": "IDは整数である必要があります。"})
+		return
+	}
+	if err := h.DB.First(&todo, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(404, gin.H{"指定されたTodoが見つかりませんでした": "IDが存在しません"})
+		} else {
+			c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
+		}
+	}
+	c.JSON(200, gin.H{
+		"todo": todo,
 	})
 }
 
