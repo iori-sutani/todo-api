@@ -4,6 +4,7 @@ import (
 	"os"
 
 	resthandler "github.com/catechlounge/todo-api-iori-sutani/handler"
+	"github.com/catechlounge/todo-api-iori-sutani/middleware"
 	"github.com/catechlounge/todo-api-iori-sutani/models"
 
 	gqlhandler "github.com/99designs/gqlgen/graphql/handler"
@@ -35,11 +36,17 @@ func main() {
 	// Ginがc *gin.Contextを自動作成して、handlerのメソッドに渡してくれる。->handlerのメソッドが実行される。
 	r := gin.Default()
 
-	r.GET("/todos", h.GetTodos)
-	r.GET("/todos/:id", h.GetTodoByID)
-	r.POST("/todos", h.CreateTodo)
-	r.PUT("/todos/:id", h.UpdateTodo)
-	r.DELETE("/todos/:id", h.DeleteTodo)
+	r.POST("/login", h.Login)
+
+	protected := r.Group("/")
+	protected.Use(middleware.AuthMiddleware())
+	{
+		protected.GET("/todos", h.GetTodos)
+		protected.GET("/todos/:id", h.GetTodoByID)
+		protected.POST("/todos", h.CreateTodo)
+		protected.PUT("/todos/:id", h.UpdateTodo)
+		protected.DELETE("/todos/:id", h.DeleteTodo)
+	}
 
 	// GraphQL エンドポイントを追加
 	// srvはGo標準のHTTPインターフェースを実装したオブジェクト。リクエストのボディを解析し、queryかmutationを判断->対応するリゾルバを呼び出す。
