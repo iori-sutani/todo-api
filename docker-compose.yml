@@ -1,12 +1,15 @@
 services:
   db:
+    # 公式のPostgreSQLイメージを使用
     image: postgres:16
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: todo_db
     ports:
+      # ポート5432をホストとコンテナでマッピング。
       - "5432:5432"
+      # データをボリュームに永続化
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -16,8 +19,10 @@ services:
       retries: 5
 
   app:
+  # このディレクトリのDockerFileを使用してイメージをビルド
     build: .
     ports:
+    # ホストの8080ポートをコンテナの8080ポートにマッピング
       - "8080:8080"
     environment:
       DATABASE_URL: "host=db user=postgres password=postgres dbname=todo_db port=5432 sslmode=disable"

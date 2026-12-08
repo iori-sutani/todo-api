@@ -101,9 +101,11 @@ func (r *queryResolver) Todo(ctx context.Context, id string) (*model.Todo, error
 }
 
 // Mutation returns generated.MutationResolver implementation.
+// 変更系の操作（Create, Update, Delete）を処理するリゾルバを返す。GraphQLのMutationに対応。
 func (r *Resolver) Mutation() generated.MutationResolver { return &mutationResolver{r} }
 
 // Query returns generated.QueryResolver implementation.
+// 参照系の操作（Read）を処理するリゾルバを返す。GraphQLのQueryに対応。
 func (r *Resolver) Query() generated.QueryResolver { return &queryResolver{r} }
 
 type mutationResolver struct{ *Resolver }
