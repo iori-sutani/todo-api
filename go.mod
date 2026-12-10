@@ -1,4 +1,4 @@
-module github.com/catechlounge/todo-api-iori-sutani
+module github.com/iori-sutani/todo-api
 
 go 1.25.0
 

@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/dgrijalva/jwt-go"
-	// "github.com/catechlounge/todo-api-iori-sutani/middleware"
+	// "github.com/iori-sutani/todo-api/middleware"
 	"github.com/gin-gonic/gin"
 )
 

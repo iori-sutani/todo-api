@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/catechlounge/todo-api-iori-sutani/graph/generated"
-	"github.com/catechlounge/todo-api-iori-sutani/graph/model"
-	"github.com/catechlounge/todo-api-iori-sutani/models"
+	"github.com/iori-sutani/todo-api/graph/generated"
+	"github.com/iori-sutani/todo-api/graph/model"
+	"github.com/iori-sutani/todo-api/models"
 )
 
 // models.Todo（GORM）をmodel.Todo（GraphQL）に変換するヘルパー

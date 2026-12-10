@@ -84,8 +84,8 @@ zenn:
 1. リポジトリをクローン
 
 ```bash
-git clone https://github.com/catechlounge/todo-api-iori-sutani.git
-cd todo-api-iori-sutani
+git clone https://github.com/iori-sutani/todo-api.git
+cd todo-api
 ```
 
 2. DB・アプリをまとめて起動
@@ -105,8 +105,8 @@ Go 1.25 以上が必要です。
 1. リポジトリをクローン
 
 ```bash
-git clone https://github.com/catechlounge/todo-api-iori-sutani.git
-cd todo-api-iori-sutani
+git clone https://github.com/iori-sutani/todo-api.git
+cd todo-api
 ```
 
 2. DBを起動

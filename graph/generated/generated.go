@@ -12,7 +12,7 @@ import (
 
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/introspection"
-	"github.com/catechlounge/todo-api-iori-sutani/graph/model"
+	"github.com/iori-sutani/todo-api/graph/model"
 	gqlparser "github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
 )
@@ -401,7 +401,7 @@ func (ec *executionContext) _Mutation_createTodo(ctx context.Context, field grap
 			return ec.Resolvers.Mutation().CreateTodo(ctx, fc.Args["title"].(string))
 		},
 		nil,
-		ec.marshalNTodo2ᚖgithubᚗcomᚋcatechloungeᚋtodoᚑapiᚑioriᚑsutaniᚋgraphᚋmodelᚐTodo,
+		ec.marshalNTodo2ᚖgithubᚗcomᚋioriᚑsutaniᚋtodoᚑapiᚋgraphᚋmodelᚐTodo,
 		true,
 		true,
 	)
@@ -452,7 +452,7 @@ func (ec *executionContext) _Mutation_updateTodo(ctx context.Context, field grap
 			return ec.Resolvers.Mutation().UpdateTodo(ctx, fc.Args["id"].(string), fc.Args["title"].(string))
 		},
 		nil,
-		ec.marshalNTodo2ᚖgithubᚗcomᚋcatechloungeᚋtodoᚑapiᚑioriᚑsutaniᚋgraphᚋmodelᚐTodo,
+		ec.marshalNTodo2ᚖgithubᚗcomᚋioriᚑsutaniᚋtodoᚑapiᚋgraphᚋmodelᚐTodo,
 		true,
 		true,
 	)
@@ -544,7 +544,7 @@ func (ec *executionContext) _Query_todos(ctx context.Context, field graphql.Coll
 			return ec.Resolvers.Query().Todos(ctx, fc.Args["search"].(*string))
 		},
 		nil,
-		ec.marshalNTodo2ᚕᚖgithubᚗcomᚋcatechloungeᚋtodoᚑapiᚑioriᚑsutaniᚋgraphᚋmodelᚐTodoᚄ,
+		ec.marshalNTodo2ᚕᚖgithubᚗcomᚋioriᚑsutaniᚋtodoᚑapiᚋgraphᚋmodelᚐTodoᚄ,
 		true,
 		true,
 	)
@@ -595,7 +595,7 @@ func (ec *executionContext) _Query_todo(ctx context.Context, field graphql.Colle
 			return ec.Resolvers.Query().Todo(ctx, fc.Args["id"].(string))
 		},
 		nil,
-		ec.marshalOTodo2ᚖgithubᚗcomᚋcatechloungeᚋtodoᚑapiᚑioriᚑsutaniᚋgraphᚋmodelᚐTodo,
+		ec.marshalOTodo2ᚖgithubᚗcomᚋioriᚑsutaniᚋtodoᚑapiᚋgraphᚋmodelᚐTodo,
 		true,
 		false,
 	)
@@ -2904,15 +2904,15 @@ func (ec *executionContext) marshalNString2string(ctx context.Context, sel ast.S
 	return res
 }
 
-func (ec *executionContext) marshalNTodo2githubᚗcomᚋcatechloungeᚋtodoᚑapiᚑioriᚑsutaniᚋgraphᚋmodelᚐTodo(ctx context.Context, sel ast.SelectionSet, v model.Todo) graphql.Marshaler {
+func (ec *executionContext) marshalNTodo2githubᚗcomᚋioriᚑsutaniᚋtodoᚑapiᚋgraphᚋmodelᚐTodo(ctx context.Context, sel ast.SelectionSet, v model.Todo) graphql.Marshaler {
 	return ec._Todo(ctx, sel, &v)
 }
 
-func (ec *executionContext) marshalNTodo2ᚕᚖgithubᚗcomᚋcatechloungeᚋtodoᚑapiᚑioriᚑsutaniᚋgraphᚋmodelᚐTodoᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Todo) graphql.Marshaler {
+func (ec *executionContext) marshalNTodo2ᚕᚖgithubᚗcomᚋioriᚑsutaniᚋtodoᚑapiᚋgraphᚋmodelᚐTodoᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Todo) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNTodo2ᚖgithubᚗcomᚋcatechloungeᚋtodoᚑapiᚑioriᚑsutaniᚋgraphᚋmodelᚐTodo(ctx, sel, v[i])
+		return ec.marshalNTodo2ᚖgithubᚗcomᚋioriᚑsutaniᚋtodoᚑapiᚋgraphᚋmodelᚐTodo(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -2924,7 +2924,7 @@ func (ec *executionContext) marshalNTodo2ᚕᚖgithubᚗcomᚋcatechloungeᚋtod
 	return ret
 }
 
-func (ec *executionContext) marshalNTodo2ᚖgithubᚗcomᚋcatechloungeᚋtodoᚑapiᚑioriᚑsutaniᚋgraphᚋmodelᚐTodo(ctx context.Context, sel ast.SelectionSet, v *model.Todo) graphql.Marshaler {
+func (ec *executionContext) marshalNTodo2ᚖgithubᚗcomᚋioriᚑsutaniᚋtodoᚑapiᚋgraphᚋmodelᚐTodo(ctx context.Context, sel ast.SelectionSet, v *model.Todo) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -3123,7 +3123,7 @@ func (ec *executionContext) marshalOString2ᚖstring(ctx context.Context, sel as
 	return res
 }
 
-func (ec *executionContext) marshalOTodo2ᚖgithubᚗcomᚋcatechloungeᚋtodoᚑapiᚑioriᚑsutaniᚋgraphᚋmodelᚐTodo(ctx context.Context, sel ast.SelectionSet, v *model.Todo) graphql.Marshaler {
+func (ec *executionContext) marshalOTodo2ᚖgithubᚗcomᚋioriᚑsutaniᚋtodoᚑapiᚋgraphᚋmodelᚐTodo(ctx context.Context, sel ast.SelectionSet, v *model.Todo) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}

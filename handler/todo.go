@@ -6,7 +6,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/catechlounge/todo-api-iori-sutani/models"
+	"github.com/iori-sutani/todo-api/models"
 
 	"github.com/gin-gonic/gin"
 )

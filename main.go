@@ -3,14 +3,14 @@ package main
 import (
 	"os"
 
-	resthandler "github.com/catechlounge/todo-api-iori-sutani/handler"
-	"github.com/catechlounge/todo-api-iori-sutani/middleware"
-	"github.com/catechlounge/todo-api-iori-sutani/models"
+	resthandler "github.com/iori-sutani/todo-api/handler"
+	"github.com/iori-sutani/todo-api/middleware"
+	"github.com/iori-sutani/todo-api/models"
 
 	gqlhandler "github.com/99designs/gqlgen/graphql/handler"
 	"github.com/99designs/gqlgen/graphql/playground"
-	"github.com/catechlounge/todo-api-iori-sutani/graph"
-	"github.com/catechlounge/todo-api-iori-sutani/graph/generated"
+	"github.com/iori-sutani/todo-api/graph"
+	"github.com/iori-sutani/todo-api/graph/generated"
 	"github.com/gin-gonic/gin"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
