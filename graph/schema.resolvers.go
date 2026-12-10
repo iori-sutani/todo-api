@@ -28,8 +28,11 @@ func todoToModel(t models.Todo) *model.Todo {
 
 // CreateTodo is the resolver for the createTodo field.
 func (r *mutationResolver) CreateTodo(ctx context.Context, title string) (*model.Todo, error) {
+	// 引数のctxはgqlgenが渡すもので、リクエストのcontextから派生している。
+	db := r.DB.WithContext(ctx)
+
 	todo := models.Todo{Title: title}
-	if err := r.DB.Create(&todo).Error; err != nil {
+	if err := db.Create(&todo).Error; err != nil {
 		return nil, err
 	}
 	return todoToModel(todo), nil
@@ -37,16 +40,19 @@ func (r *mutationResolver) CreateTodo(ctx context.Context, title string) (*model
 
 // UpdateTodo is the resolver for the updateTodo field.
 func (r *mutationResolver) UpdateTodo(ctx context.Context, id string, title string) (*model.Todo, error) {
+	// 引数のctxはgqlgenが渡すもので、リクエストのcontextから派生している。
+	db := r.DB.WithContext(ctx)
+
 	parsedID, err := strconv.ParseUint(id, 10, 64)
 	if err != nil {
 		return nil, fmt.Errorf("無効なID: %s", id)
 	}
 	var todo models.Todo
-	if err := r.DB.First(&todo, parsedID).Error; err != nil {
+	if err := db.First(&todo, parsedID).Error; err != nil {
 		return nil, fmt.Errorf("指定されたTodoが見つかりませんでした")
 	}
 	todo.Title = title
-	if err := r.DB.Save(&todo).Error; err != nil {
+	if err := db.Save(&todo).Error; err != nil {
 		return nil, err
 	}
 	return todoToModel(todo), nil
@@ -54,15 +60,18 @@ func (r *mutationResolver) UpdateTodo(ctx context.Context, id string, title stri
 
 // DeleteTodo is the resolver for the deleteTodo field.
 func (r *mutationResolver) DeleteTodo(ctx context.Context, id string) (bool, error) {
+	// 引数のctxはgqlgenが渡すもので、リクエストのcontextから派生している。
+	db := r.DB.WithContext(ctx)
+
 	parsedID, err := strconv.ParseUint(id, 10, 64)
 	if err != nil {
 		return false, fmt.Errorf("無効なID: %s", id)
 	}
 	var todo models.Todo
-	if err := r.DB.First(&todo, parsedID).Error; err != nil {
+	if err := db.First(&todo, parsedID).Error; err != nil {
 		return false, fmt.Errorf("指定されたTodoが見つかりませんでした")
 	}
-	if err := r.DB.Delete(&todo).Error; err != nil {
+	if err := db.Delete(&todo).Error; err != nil {
 		return false, err
 	}
 	return true, nil
@@ -70,13 +79,16 @@ func (r *mutationResolver) DeleteTodo(ctx context.Context, id string) (bool, err
 
 // Todos is the resolver for the todos field.
 func (r *queryResolver) Todos(ctx context.Context, search *string) ([]*model.Todo, error) {
+	// 引数のctxはgqlgenが渡すもので、リクエストのcontextから派生している。
+	db := r.DB.WithContext(ctx)
+
 	var todos []models.Todo
 	if search != nil && *search != "" {
-		if err := r.DB.Where("title LIKE ?", "%"+*search+"%").Find(&todos).Error; err != nil {
+		if err := db.Where("title LIKE ?", "%"+*search+"%").Find(&todos).Error; err != nil {
 			return nil, err
 		}
 	} else {
-		if err := r.DB.Find(&todos).Error; err != nil {
+		if err := db.Find(&todos).Error; err != nil {
 			return nil, err
 		}
 	}
@@ -89,12 +101,15 @@ func (r *queryResolver) Todos(ctx context.Context, search *string) ([]*model.Tod
 
 // Todo is the resolver for the todo field.
 func (r *queryResolver) Todo(ctx context.Context, id string) (*model.Todo, error) {
+	// 引数のctxはgqlgenが渡すもので、リクエストのcontextから派生している。
+	db := r.DB.WithContext(ctx)
+
 	parsedID, err := strconv.ParseUint(id, 10, 64)
 	if err != nil {
 		return nil, fmt.Errorf("無効なID: %s", id)
 	}
 	var todo models.Todo
-	if err := r.DB.First(&todo, parsedID).Error; err != nil {
+	if err := db.First(&todo, parsedID).Error; err != nil {
 		return nil, fmt.Errorf("指定されたTodoが見つかりませんでした")
 	}
 	return todoToModel(todo), nil

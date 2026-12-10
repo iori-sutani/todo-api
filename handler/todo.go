@@ -21,16 +21,23 @@ type TodoHandler struct {
 // h.DBを言う形でDB接続を使いまわせるというメリットがある。
 // cはGinがリクエスト/レスポンスの情報をまとめたものでルーターが渡してくれる。->c.~~~と書くことでリクエストの情報を取得したり、レスポンスを返したりできる。
 func (h *TodoHandler) GetTodos(c *gin.Context) {
+	// c.Requestは、Ginが受け取った元のHTTPリクエスト（*http.Request）。
+	// .Context()で、このリクエスト専用のcontextを取り出す。クライアントが切断するとキャンセルされる。
+	ctx := c.Request.Context()
+	// WithContextは、ctxを持たせた新しい*gorm.DBを返す。共有のh.DB自体は書き換えない。
+	// 以降このdbで投げたクエリは、ctxがキャンセルされると中止される。
+	db := h.DB.WithContext(ctx)
+
 	var todos []models.Todo
 	search := c.Query("search")
 	//クエリパラメータが存在する場合の処理。
 	if search != "" {
-		if err := h.DB.Where("title LIKE ?", "%"+search+"%").Find(&todos).Error; err != nil {
+		if err := db.Where("title LIKE ?", "%"+search+"%").Find(&todos).Error; err != nil {
 			c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
 			return
 		}
 	} else {
-		if err := h.DB.Find(&todos).Error; err != nil {
+		if err := db.Find(&todos).Error; err != nil {
 			c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
 			return
 		}
@@ -42,13 +49,16 @@ func (h *TodoHandler) GetTodos(c *gin.Context) {
 }
 
 func (h *TodoHandler) GetTodoByID(c *gin.Context) {
+	ctx := c.Request.Context()
+	db := h.DB.WithContext(ctx)
+
 	var todo models.Todo
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
 		c.JSON(400, gin.H{"不正なリクエスト": "IDは整数である必要があります。"})
 		return
 	}
-	if err := h.DB.First(&todo, id).Error; err != nil {
+	if err := db.First(&todo, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(404, gin.H{"指定されたTodoが見つかりませんでした": "IDが存在しません"})
 		} else {
@@ -63,12 +73,15 @@ func (h *TodoHandler) GetTodoByID(c *gin.Context) {
 
 // Post /todos用のハンドラー
 func (h *TodoHandler) CreateTodo(c *gin.Context) {
+	ctx := c.Request.Context()
+	db := h.DB.WithContext(ctx)
+
 	var newTodo models.Todo
 	if err := c.ShouldBindJSON(&newTodo); err != nil {
 		c.JSON(400, gin.H{"不正なリクエスト": err.Error()})
 		return
 	}
-	if err := h.DB.Create(&newTodo).Error; err != nil {
+	if err := db.Create(&newTodo).Error; err != nil {
 		c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
 		return
 	}
@@ -77,6 +90,9 @@ func (h *TodoHandler) CreateTodo(c *gin.Context) {
 
 // Put /todos/:id用のハンドラー
 func (h *TodoHandler) UpdateTodo(c *gin.Context) {
+	ctx := c.Request.Context()
+	db := h.DB.WithContext(ctx)
+
 	var updatedTodo models.Todo
 	if err := c.ShouldBindJSON(&updatedTodo); err != nil {
 		c.JSON(400, gin.H{"不正なリクエスト": err.Error()})
@@ -88,7 +104,7 @@ func (h *TodoHandler) UpdateTodo(c *gin.Context) {
 		return
 	}
 	var todo models.Todo
-	if err := h.DB.First(&todo, id).Error; err != nil {
+	if err := db.First(&todo, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(404, gin.H{"指定されたTodoが見つかりませんでした": "IDが存在しません"})
 		} else {
@@ -97,7 +113,7 @@ func (h *TodoHandler) UpdateTodo(c *gin.Context) {
 		return
 	}
 	updatedTodo.Model.ID = uint(id)
-	if err := h.DB.Save(&updatedTodo).Error; err != nil {
+	if err := db.Save(&updatedTodo).Error; err != nil {
 		c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
 		return
 	}
@@ -106,13 +122,16 @@ func (h *TodoHandler) UpdateTodo(c *gin.Context) {
 
 // Delete /todos/:id用のハンドラー
 func (h *TodoHandler) DeleteTodo(c *gin.Context) {
+	ctx := c.Request.Context()
+	db := h.DB.WithContext(ctx)
+
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
 		c.JSON(400, gin.H{"不正なリクエスト": "IDは整数である必要があります"})
 		return
 	}
 	var todo models.Todo
-	if err := h.DB.First(&todo, id).Error; err != nil {
+	if err := db.First(&todo, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(404, gin.H{"指定されたTodoが見つかりませんでした": "IDが存在しません"})
 		} else {
@@ -120,7 +139,7 @@ func (h *TodoHandler) DeleteTodo(c *gin.Context) {
 		}
 		return
 	}
-	if err := h.DB.Delete(&todo).Error; err != nil {
+	if err := db.Delete(&todo).Error; err != nil {
 		c.JSON(503, gin.H{"サーバーエラーが発生しました": err.Error()})
 		return
 	}
