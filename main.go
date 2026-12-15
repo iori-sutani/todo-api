@@ -1,7 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	resthandler "github.com/iori-sutani/todo-api/handler"
 	"github.com/iori-sutani/todo-api/middleware"
@@ -67,5 +74,42 @@ func main() {
 	// マイグレーション（テーブルを自動作成）
 	db.AutoMigrate(&models.Todo{})
 
-	r.Run(":8080")
+	// SIGINT（Ctrl+C）か SIGTERM（K8s が Pod を止めるとき）を受けたら、ctx がキャンセルされる。
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	// r.Run はブロックしてしまい、Shutdown を呼ぶ手段がないので、http.Server を自分で作る。
+	httpServer := &http.Server{
+		Addr:    ":8080",
+		Handler: r,
+	}
+
+	// サーバーは goroutine で動かし、main はシグナルを待つ。
+	go func() {
+		// Shutdown を呼ぶと ListenAndServe は http.ErrServerClosed を返す。これは正常な終了なので、エラーとして扱わない。
+		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("サーバーの起動に失敗しました: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+	// シグナルの受け取りを元に戻す。シャットダウン中にもう一度 Ctrl+C を押すと、すぐに終了できる。
+	stop()
+	log.Println("シャットダウンを開始します")
+
+	// K8s の terminationGracePeriodSeconds（デフォルト30秒）より短くして、SIGKILL より先に終わらせる。
+	// ctx はもうキャンセル済みなので、新しい context から作る。
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+
+	// 新しい接続を受け付けなくし、処理中のリクエストが終わるのを待つ。期限が来たら待つのをやめてエラーを返す。
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		log.Printf("時間内に終わらなかったリクエストがあります: %v", err)
+	}
+
+	// リクエストがすべて終わってから、DB の接続を閉じる。
+	if sqlDB, err := db.DB(); err == nil {
+		sqlDB.Close()
+	}
+	log.Println("シャットダウンしました")
 }

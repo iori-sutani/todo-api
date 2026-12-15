@@ -22,7 +22,7 @@
 ## Step 1：Todo API の改修（45分×2〜3回）
 
 - [x] handler と GraphQL resolver で context を伝える（`db.WithContext(c.Request.Context())`）
-- [ ] Graceful Shutdown（SIGTERM / SIGINT を受けたら `http.Server.Shutdown`）
+- [x] Graceful Shutdown（SIGTERM / SIGINT を受けたら `http.Server.Shutdown`）
 - [ ] `/healthz`（プロセスが生きているか）と `/readyz`（DBに Ping して、だめなら 503）を追加
 - [ ] JWT の秘密鍵と DB のパスワードを環境変数に移す（今は `"your_secret_key"` がハードコードされている）
 - [ ] （ついでに）`dgrijalva/jwt-go` から `golang-jwt/jwt/v5` へ移行
