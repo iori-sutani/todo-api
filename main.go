@@ -45,6 +45,11 @@ func main() {
 
 	r.POST("/login", h.Login)
 
+	// K8s の probe 用。K8s はトークンを持たずに呼ぶので、認証の外に置く。
+	health := &resthandler.HealthHandler{DB: db}
+	r.GET("/healthz", health.Healthz)
+	r.GET("/readyz", health.Readyz)
+
 	protected := r.Group("/")
 	protected.Use(middleware.AuthMiddleware())
 	{
@@ -97,9 +102,15 @@ func main() {
 	stop()
 	log.Println("シャットダウンを開始します")
 
-	// K8s の terminationGracePeriodSeconds（デフォルト30秒）より短くして、SIGKILL より先に終わらせる。
+	// まず /readyz を 503 にして、Service の転送先から外してもらう。
+	// 外れるのが反映されるまでのあいだは新しいリクエストも届くので、すぐには Shutdown せずに待つ。
+	health.MarkShuttingDown()
+	time.Sleep(5 * time.Second)
+
+	// 待ち時間（5秒）と合わせて、K8s の terminationGracePeriodSeconds（デフォルト30秒）より短くする。
+	// SIGKILL より先に終わらせるため。
 	// ctx はもうキャンセル済みなので、新しい context から作る。
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
 	// 新しい接続を受け付けなくし、処理中のリクエストが終わるのを待つ。期限が来たら待つのをやめてエラーを返す。
