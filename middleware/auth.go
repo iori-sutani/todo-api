@@ -9,7 +9,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func AuthMiddleware() gin.HandlerFunc {
+// AuthMiddleware は、トークンの署名を secret で確かめるミドルウェアを返す。
+// secret は Login で署名したものと同じ鍵を渡す。
+func AuthMiddleware(secret []byte) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// トークンを検証するロジックをここに実装
 		// 例: Authorizationヘッダーからトークンを取得して検証する
@@ -22,7 +24,7 @@ func AuthMiddleware() gin.HandlerFunc {
 				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 			}
 			// ここで秘密鍵を返す
-			return []byte("your_secret_key"), nil
+			return secret, nil
 		})
 		if err != nil || !token.Valid {
 			c.AbortWithStatusJSON(401, gin.H{"error": "Unauthorized"})

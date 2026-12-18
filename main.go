@@ -24,12 +24,12 @@ import (
 )
 
 func main() {
-	// docker compose upのとき
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		// go run main.goのとき
-		dsn = "host=localhost user=postgres password=postgres dbname=todo_db port=5432 sslmode=disable"
-	}
+	// 設定は環境変数から読む。値がどこから来たか（compose が .env から渡すのか、K8s の Secret か）は気にしない。
+	// 必須の値がなければ、ここで止める（fail fast）。
+	// デフォルト値を用意すると、設定し忘れても気づかずに動いてしまうので、あえて用意しない。
+	dsn := mustGetenv("DATABASE_URL")
+	jwtSecret := []byte(mustGetenv("JWT_SECRET"))
+
 	// dsnを使ってPostgreSQLに接続する。gorm.Openで接続を確立し、DBオブジェクトを取得する。
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
@@ -43,7 +43,9 @@ func main() {
 	// Ginがc *gin.Contextを自動作成して、handlerのメソッドに渡してくれる。->handlerのメソッドが実行される。
 	r := gin.Default()
 
-	r.POST("/login", h.Login)
+	// ログイン（トークンの発行）と、トークンの確認（AuthMiddleware）には同じ鍵を渡す。
+	auth := &resthandler.AuthHandler{JWTSecret: jwtSecret}
+	r.POST("/login", auth.Login)
 
 	// K8s の probe 用。K8s はトークンを持たずに呼ぶので、認証の外に置く。
 	health := &resthandler.HealthHandler{DB: db}
@@ -51,7 +53,7 @@ func main() {
 	r.GET("/readyz", health.Readyz)
 
 	protected := r.Group("/")
-	protected.Use(middleware.AuthMiddleware())
+	protected.Use(middleware.AuthMiddleware(jwtSecret))
 	{
 		protected.GET("/todos", h.GetTodos)
 		protected.GET("/todos/:id", h.GetTodoByID)
@@ -123,4 +125,14 @@ func main() {
 		sqlDB.Close()
 	}
 	log.Println("シャットダウンしました")
+}
+
+// mustGetenv は環境変数を読み、設定されていなければエラーを出して終了する。
+// 値そのものはログに出さない（秘密の値がログに残らないように）。
+func mustGetenv(key string) string {
+	v := os.Getenv(key)
+	if v == "" {
+		log.Fatalf("環境変数 %s が設定されていません（.env.example を参照）", key)
+	}
+	return v
 }

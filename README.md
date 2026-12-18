@@ -88,7 +88,17 @@ git clone https://github.com/iori-sutani/todo-api.git
 cd todo-api
 ```
 
-2. DB・アプリをまとめて起動
+2. `.env` を作り、`change-me` の値を書き換える（`.env` は Git に入れません）
+
+```bash
+cp .env.example .env
+```
+
+`JWT_SECRET` には、`openssl rand -base64 32` などで作った長いランダムな文字列を入れてください。値が足りないと、compose もアプリもエラーを出して起動しません。
+
+> 以前の手順（パスワードが `postgres` 固定）で DB を作ったことがある場合、DB のパスワードはボリュームに保存済みで、`.env` を変えても変わりません。`POSTGRES_PASSWORD=postgres` のままにするか、`docker compose down -v` でボリュームを消して作り直してください（データも消えます）。
+
+3. DB・アプリをまとめて起動
 
 ```bash
 docker compose up --build
@@ -109,15 +119,29 @@ git clone https://github.com/iori-sutani/todo-api.git
 cd todo-api
 ```
 
-2. DBを起動
+2. `.env` を作る（上の Docker の手順2と同じ）
+
+3. DBを起動
 
 ```bash
 docker compose up -d db
 ```
 
-3. サーバーを起動
+4. 環境変数を設定してサーバーを起動
+
+アプリは `.env` を読まず、環境変数だけを見ます（K8s では Secret から環境変数で渡すため）。`go run` のときは自分で設定します。値は `.env` に書いたものと同じにしてください。
 
 ```bash
+# bash
+export JWT_SECRET='（.env の JWT_SECRET）'
+export DATABASE_URL='host=localhost user=postgres password=（.env の POSTGRES_PASSWORD） dbname=todo_db port=5432 sslmode=disable'
+go run main.go
+```
+
+```powershell
+# PowerShell
+$env:JWT_SECRET = '（.env の JWT_SECRET）'
+$env:DATABASE_URL = 'host=localhost user=postgres password=（.env の POSTGRES_PASSWORD） dbname=todo_db port=5432 sslmode=disable'
 go run main.go
 ```
 

@@ -2,10 +2,12 @@ services:
   db:
     # 公式のPostgreSQLイメージを使用
     image: postgres:16
+    # ${...} の値は、このファイルと同じ場所にある .env から compose が読む（.env は Git に入れない）。
+    # :? を付けると、値がないときに compose がエラーを出して止まる。
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: todo_db
+      POSTGRES_USER: ${POSTGRES_USER:?.env に POSTGRES_USER を書いてください}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env に POSTGRES_PASSWORD を書いてください}
+      POSTGRES_DB: ${POSTGRES_DB:?.env に POSTGRES_DB を書いてください}
     ports:
       # ポート5432をホストとコンテナでマッピング。
       - "5432:5432"
@@ -13,7 +15,8 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      # $$ と書くと compose は展開せず、コンテナの中のシェルが環境変数 POSTGRES_USER を展開する。
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -24,8 +27,10 @@ services:
     ports:
     # ホストの8080ポートをコンテナの8080ポートにマッピング
       - "8080:8080"
+    # アプリに必要な値だけを、名前を指定して渡す（env_file で .env を丸ごと渡すと、使わない値まで渡ってしまう）。
     environment:
-      DATABASE_URL: "host=db user=postgres password=postgres dbname=todo_db port=5432 sslmode=disable"
+      DATABASE_URL: "host=db user=${POSTGRES_USER} password=${POSTGRES_PASSWORD} dbname=${POSTGRES_DB} port=5432 sslmode=disable"
+      JWT_SECRET: ${JWT_SECRET:?.env に JWT_SECRET を書いてください}
     depends_on:
       db:
         condition: service_healthy
