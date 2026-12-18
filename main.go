@@ -26,10 +26,15 @@ func main() {
 	dsn := mustGetenv("DATABASE_URL")
 	jwtSecret := []byte(mustGetenv("JWT_SECRET"))
 
-	// dsnを使ってPostgreSQLに接続する。gorm.Openで接続を確立し、DBオブジェクトを取得する。
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	// DB オブジェクトだけを作り、ここでは接続しない（DisableAutomaticPing）。
+	// K8s には起動の順番がないので、アプリが DB より先に起動することがある。
+	// ここで接続して失敗したら終了する、という作りにすると CrashLoopBackOff になり、
+	// DB が戻ってからも、再起動の待ち時間（最大5分）が終わるまで復帰できない。
+	// 接続はサーバーを起動したあとに、バックグラウンドでリトライする（下の waitForDB）。
+	// DSN の書き方が間違っているときは、待っても直らないので、ここでエラーになって止まる（fail fast）。
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{DisableAutomaticPing: true})
 	if err != nil {
-		panic("データベース接続に失敗しました")
+		log.Fatalf("DB の設定が正しくありません: %v", err)
 	}
 
 	// TodoHandlerのインスタンスを作成。DB接続を渡す。
@@ -58,9 +63,6 @@ func main() {
 		protected.DELETE("/todos/:id", h.DeleteTodo)
 	}
 
-	// マイグレーション（テーブルを自動作成）
-	db.AutoMigrate(&models.Todo{})
-
 	// SIGINT（Ctrl+C）か SIGTERM（K8s が Pod を止めるとき）を受けたら、ctx がキャンセルされる。
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -77,6 +79,15 @@ func main() {
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("サーバーの起動に失敗しました: %v", err)
 		}
+	}()
+
+	// サーバーを起動してから、DB への接続を試す。
+	// 先にサーバーが動いているので、待っているあいだも /healthz は 200 を返し、liveness probe で再起動されない。
+	// /readyz は準備ができるまで 503 なので、Service からリクエストは届かない。
+	dbDone := make(chan struct{})
+	go func() {
+		defer close(dbDone)
+		waitForDB(ctx, db, health)
 	}()
 
 	<-ctx.Done()
@@ -100,11 +111,40 @@ func main() {
 		log.Printf("時間内に終わらなかったリクエストがあります: %v", err)
 	}
 
+	// DB への接続を試す goroutine も、ctx のキャンセルで止まる。止まったのを確かめてから DB を閉じる。
+	<-dbDone
+
 	// リクエストがすべて終わってから、DB の接続を閉じる。
 	if sqlDB, err := db.DB(); err == nil {
 		sqlDB.Close()
 	}
 	log.Println("シャットダウンしました")
+}
+
+// waitForDB は、DB に接続できてマイグレーションが終わるまでリトライし、終わったら /readyz を 200 にする。
+// ctx がキャンセルされたら（SIGTERM）、途中でもやめる。
+func waitForDB(ctx context.Context, db *gorm.DB, health *resthandler.HealthHandler) {
+	err := retryUntilSuccess(ctx, backoff{initial: time.Second, max: 30 * time.Second}, func(ctx context.Context) error {
+		sqlDB, err := db.DB()
+		if err != nil {
+			return err
+		}
+		// DB が応答しないときに1回の試行で止まり続けないよう、タイムアウトを付ける。
+		pingCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		if err := sqlDB.PingContext(pingCtx); err != nil {
+			return err
+		}
+		// マイグレーション（テーブルを自動作成）。テーブルができる前に Ready にすると、
+		// 届いたリクエストがエラーになるので、これが終わってから Ready にする。
+		return db.WithContext(ctx).AutoMigrate(&models.Todo{})
+	})
+	if err != nil {
+		log.Println("DB への接続を待つのをやめました（シャットダウンが始まったため）")
+		return
+	}
+	log.Println("DB に接続しました")
+	health.MarkDBReady()
 }
 
 // mustGetenv は環境変数を読み、設定されていなければエラーを出して終了する。

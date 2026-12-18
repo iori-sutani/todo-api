@@ -65,6 +65,7 @@ func TestHealthz_DBに関係なく200(t *testing.T) {
 func TestReadyz(t *testing.T) {
 	db, mock := setupPingMockDB(t)
 	h := &handler.HealthHandler{DB: db}
+	h.MarkDBReady()
 	mock.ExpectPing()
 
 	w := serveHealth(h, "/readyz")
@@ -80,6 +81,7 @@ func TestReadyz(t *testing.T) {
 func TestReadyz_Pingエラー(t *testing.T) {
 	db, mock := setupPingMockDB(t)
 	h := &handler.HealthHandler{DB: db}
+	h.MarkDBReady()
 	mock.ExpectPing().WillReturnError(errors.New("connection refused"))
 
 	w := serveHealth(h, "/readyz")
@@ -93,6 +95,7 @@ func TestReadyz_Pingエラー(t *testing.T) {
 func TestReadyz_Pingタイムアウト(t *testing.T) {
 	db, mock := setupPingMockDB(t)
 	h := &handler.HealthHandler{DB: db}
+	h.MarkDBReady()
 	// タイムアウト（500ミリ秒）より長く、応答を遅らせる。
 	mock.ExpectPing().WillDelayFor(3 * time.Second)
 
@@ -113,6 +116,18 @@ func TestReadyz_シャットダウン中(t *testing.T) {
 	// DB を渡さない。シャットダウン中の確認より先に DB に触れると panic するので、順番も確かめられる。
 	h := &handler.HealthHandler{}
 	h.MarkShuttingDown()
+
+	w := serveHealth(h, "/readyz")
+
+	if w.Code != http.StatusServiceUnavailable {
+		t.Errorf("ステータスコード: got %d, want %d", w.Code, http.StatusServiceUnavailable)
+	}
+}
+
+// 起動直後で DB の準備ができる前は、DB を見ずに 503 を返す。
+func TestReadyz_DB準備前(t *testing.T) {
+	// DB を渡さない。準備前の確認より先に DB に触れると panic するので、順番も確かめられる。
+	h := &handler.HealthHandler{}
 
 	w := serveHealth(h, "/readyz")
 

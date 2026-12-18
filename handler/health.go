@@ -20,6 +20,14 @@ type HealthHandler struct {
 	// シャットダウン中かどうか。main の goroutine が書き、リクエストの goroutine が読むので、
 	// データ競合にならないように atomic.Bool を使う。
 	shuttingDown atomic.Bool
+	// 起動してから DB に接続し、マイグレーションが終わったかどうか。
+	// 接続を試す goroutine が書き、リクエストの goroutine が読むので、こちらも atomic.Bool。
+	dbReady atomic.Bool
+}
+
+// MarkDBReady は、DB の準備ができたことを記録する。これより前は /readyz が 503 を返す。
+func (h *HealthHandler) MarkDBReady() {
+	h.dbReady.Store(true)
 }
 
 // MarkShuttingDown は、シャットダウンが始まったことを記録する。これ以降 /readyz は 503 を返す。
@@ -40,6 +48,13 @@ func (h *HealthHandler) Readyz(c *gin.Context) {
 	// シャットダウン中は、DB が元気でも受け付けない。
 	if h.shuttingDown.Load() {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "shutting down"})
+		return
+	}
+
+	// 起動直後で、まだ DB に接続できていない（またはマイグレーションが終わっていない）。
+	// Ping が通っても、テーブルがまだないかもしれないので受け付けない。
+	if !h.dbReady.Load() {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "starting"})
 		return
 	}
 
