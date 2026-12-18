@@ -25,7 +25,7 @@
 - [x] Graceful Shutdown（SIGTERM / SIGINT を受けたら `http.Server.Shutdown`）
 - [x] `/healthz`（プロセスが生きているか）と `/readyz`（DBに Ping して、だめなら 503）を追加
 - [x] JWT の秘密鍵と DB のパスワードを環境変数に移す（今は `"your_secret_key"` がハードコードされている）
-- [ ] （ついでに）`dgrijalva/jwt-go` から `golang-jwt/jwt/v5` へ移行
+- [x] （ついでに）`dgrijalva/jwt-go` から `golang-jwt/jwt/v5` へ移行
 - [x] （検討）DB に接続できなかったときの起動処理：リトライするか、CrashLoop に任せるか
 
 **説明できるようになりたいこと**：context のキャンセルが DB クエリまでどう伝わるか ／ Shutdown 中に処理中のリクエストはどうなるか ／ liveness と readiness の違い

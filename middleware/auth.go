@@ -1,10 +1,9 @@
 package middleware
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/dgrijalva/jwt-go"
+	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/gin-gonic/gin"
 )
@@ -18,14 +17,17 @@ func AuthMiddleware(secret []byte) gin.HandlerFunc {
 		authHeader := c.GetHeader("Authorization")
 		// Bearerを除去
 		tokenString := strings.TrimPrefix(authHeader, "Bearer ")
-		token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-			// 署名アルゴリズムの確認(HS256を想定)
-			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
-			}
-			// ここで秘密鍵を返す
+		token, err := jwt.Parse(tokenString, func(token *jwt.Token) (any, error) {
+			// 署名を確かめるための秘密鍵を返す
 			return secret, nil
-		})
+		},
+			// 署名アルゴリズムは HS256 だけを受け付ける。
+			// トークンのヘッダーの alg は送る側が自由に書けるので、確かめないと "none"（署名なし）などを
+			// 指定した偽のトークンを通してしまうおそれがある。v5 ではオプションで指定できる。
+			jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+			// exp（有効期限）がないトークンは受け付けない。v5 のデフォルトでは、exp がなければ期限なしとして通してしまう。
+			jwt.WithExpirationRequired(),
+		)
 		if err != nil || !token.Valid {
 			c.AbortWithStatusJSON(401, gin.H{"error": "Unauthorized"})
 			return
