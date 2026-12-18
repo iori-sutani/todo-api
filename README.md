@@ -1,5 +1,8 @@
 # Todo API
 
+> 課題として提出した時点の版（GraphQL エンドポイントと CLI ツールを含む）は、タグ `assignment-submission` に残しています。
+> 現在は Kubernetes に載せる準備（[docs/ROADMAP.md](docs/ROADMAP.md)）に集中するため、GraphQL と CLI は削除しました。以下の「生成AIの使用について」〜「考察」は提出時の記述です。
+
 ## 生成AIの使用について
 
 本実装において、Claude（Anthropic）を使用しました。
@@ -153,135 +156,14 @@ go run main.go
 
 | メソッド | エンドポイント | 説明                                                |
 | -------- | -------------- | --------------------------------------------------- |
+| POST     | /login         | トークンを発行（認証不要）                          |
+| GET      | /healthz       | liveness probe 用（認証不要）                       |
+| GET      | /readyz        | readiness probe 用。DB に Ping する（認証不要）     |
 | GET      | /todos         | TODO一覧取得（`?search=キーワード` で部分一致検索） |
 | GET      | /todos/:id     | TODOをIDで取得                                      |
 | POST     | /todos         | TODO作成                                            |
 | PUT      | /todos/:id     | TODO更新                                            |
 | DELETE   | /todos/:id     | TODO削除                                            |
-
-#### GraphQL（追加要件）
-
-| メソッド | エンドポイント | 説明                                 |
-| -------- | -------------- | ------------------------------------ |
-| POST     | /graphql       | GraphQL リクエスト（query/mutation） |
-| GET      | /playground    | GraphQL Playground UI（開発用）      |
-
-### CLIによる動作確認(追加要件)
-
-サーバーが起動している状態で、以下のコマンドで操作できます。
-
-**TODO追加**
-
-```bash
-go run ./cmd/todo add "ca techloungeに行く"
-```
-
-**TODO一覧取得**
-
-```bash
-go run ./cmd/todo list
-```
-
-**TODO検索**
-
-```bash
-go run ./cmd/todo list --search 買い物
-```
-
-**TODO1件取得**
-
-```bash
-go run ./cmd/todo get 1
-```
-
-**TODO更新**
-
-```bash
-go run ./cmd/todo update 1 "買い物をする（更新）"
-```
-
-**TODO削除**
-
-```bash
-go run ./cmd/todo delete 1
-```
-
----
-
-### GraphQL による動作確認（追加要件）
-
-ブラウザで `http://localhost:8080/playground` にアクセスすると GraphQL Playground が開きます。
-
-**TODO作成**
-
-```graphql
-mutation {
-  createTodo(title: "買い物をする") {
-    id
-    title
-    createdAt
-    updatedAt
-  }
-}
-```
-
-**TODO一覧取得**
-
-```graphql
-query {
-  todos {
-    id
-    title
-    createdAt
-    updatedAt
-  }
-}
-```
-
-**TODO検索**
-
-```graphql
-query {
-  todos(search: "買い物") {
-    id
-    title
-  }
-}
-```
-
-**TODO1件取得**
-
-```graphql
-query {
-  todo(id: "1") {
-    id
-    title
-    updatedAt
-  }
-}
-```
-
-**TODO更新**
-
-```graphql
-mutation {
-  updateTodo(id: "1", title: "買い物をする（更新）") {
-    id
-    title
-    updatedAt
-  }
-}
-```
-
-**TODO削除**
-
-```graphql
-mutation {
-  deleteTodo(id: "1")
-}
-```
-
----
 
 ### curl による動作確認
 

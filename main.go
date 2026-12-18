@@ -14,11 +14,7 @@ import (
 	"github.com/iori-sutani/todo-api/middleware"
 	"github.com/iori-sutani/todo-api/models"
 
-	gqlhandler "github.com/99designs/gqlgen/graphql/handler"
-	"github.com/99designs/gqlgen/graphql/playground"
 	"github.com/gin-gonic/gin"
-	"github.com/iori-sutani/todo-api/graph"
-	"github.com/iori-sutani/todo-api/graph/generated"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -61,22 +57,6 @@ func main() {
 		protected.PUT("/todos/:id", h.UpdateTodo)
 		protected.DELETE("/todos/:id", h.DeleteTodo)
 	}
-
-	// GraphQL エンドポイントを追加
-	// srvはGo標準のHTTPインターフェースを実装したオブジェクト。リクエストのボディを解析し、queryかmutationを判断->対応するリゾルバを呼び出す。
-	srv := gqlhandler.NewDefaultServer(
-		// スキーマの定義とリゾルバの実装を結び付ける。configでresolversにResolver構造体を渡す。Resolver構造体はDB接続を持っているので、リゾルバの実装でDB操作ができるようになる。
-		generated.NewExecutableSchema(generated.Config{
-			Resolvers: &graph.Resolver{DB: db},
-		}),
-	)
-
-	// srvはginを知らないので、gin.WrapHで変換してginが扱える形にする。
-	// postは最も汎用的なメソッド。->ボディにクエリを入れてなんでも処理するgraphqlの設計に最も合っている。
-	r.POST("/graphql", gin.WrapH(srv))
-	// playground.HandlerはGraphQL用のUIを返す。GraphQLのクエリを入力して実行できる。引数はタイトルとGraphQLエンドポイントのURL。
-	// 本番環境ではセキュリティの観点から公開しないことが多い。
-	r.GET("/playground", gin.WrapH(playground.Handler("GraphQL Playground", "/graphql")))
 
 	// マイグレーション（テーブルを自動作成）
 	db.AutoMigrate(&models.Todo{})
