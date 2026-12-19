@@ -1,0 +1,110 @@
+# Todo API を動かすためのリソース：Deployment / Service
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  # 2つ動かす。1つを消しても、もう1つがリクエストを受けているあいだに、Deployment が数を戻す。
+  replicas: 2
+  selector:
+    matchLabels:
+      app: todo-api
+  template:
+    metadata:
+      labels:
+        app: todo-api
+    spec:
+      # SIGTERM を送ってから SIGKILL までの猶予（デフォルトと同じ30秒。明示しておく）。
+      # アプリは SIGTERM のあと5秒待ち、Shutdown を最大20秒待つ。合計25秒なので、SIGKILL より先に終わる。
+      # 待つ処理はアプリの中（main.go の time.Sleep）にあるので、preStop の sleep は使わない。
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          # kind load docker-image で、自分の PC でビルドしたイメージをノードに入れて使う。
+          # タグを :latest にすると、imagePullPolicy のデフォルトが Always になり、
+          # 毎回レジストリ（Docker Hub）に取りに行って失敗する。そのため :dev のようなタグを付ける。
+          image: todo-api:dev
+          # ノードにイメージがあれば、レジストリに取りに行かない。
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            # DATABASE_URL を組み立てるための部品。ConfigMap と Secret から1つずつ読む。
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: DB_HOST
+            - name: DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: DB_PORT
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: POSTGRES_DB
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: todo-secret
+                  key: POSTGRES_PASSWORD
+            # $(名前) と書くと、コンテナを起動するときに K8s が上の環境変数の値で置き換える。
+            # 置き換えられるのは、このリストでこれより前に書いた変数だけ。順番を入れ替えると、$(...) が文字のまま残る。
+            # アプリは今までどおり DATABASE_URL を1つ読むだけなので、コードは変えない。
+            - name: DATABASE_URL
+              value: "host=$(DB_HOST) port=$(DB_PORT) user=$(POSTGRES_USER) password=$(POSTGRES_PASSWORD) dbname=$(POSTGRES_DB) sslmode=disable"
+            # 全部の Pod が同じ Secret を読むので、どの Pod に振り分けられても同じ鍵でトークンを確かめられる。
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: todo-secret
+                  key: JWT_SECRET
+          # 失敗したらコンテナを再起動する。/healthz は DB を見ないので、DB が止まっても再起動はされない。
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 1
+            failureThreshold: 3
+          # 失敗したら Service の転送先から外す（再起動はしない）。
+          # /readyz は、DB につながるまで、DB が止まったとき、シャットダウン中に 503 を返す。
+          # アプリの Ping のタイムアウト（0.5秒）は timeoutSeconds（1秒）より短いので、probe が切る前にアプリが 503 を返す。
+          # 5秒ごとに確かめ、2回続けて失敗したら外す（DB を止めてから10秒ほどで外れる）。
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+# 外から（自分の PC から）Todo API に届くようにする Service。
+# NodePort にすると、ノードの 30080 番で受けて、Ready な Pod のどれかに転送する。
+# kind/cluster.yaml で、ホストの 8080 番をノードの 30080 番につないでいる。
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+spec:
+  type: NodePort
+  selector:
+    app: todo-api
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080

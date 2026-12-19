@@ -1,0 +1,89 @@
+# PostgreSQL を動かすためのリソース：PersistentVolumeClaim / Deployment / Service
+
+# compose の volumes に当たるもの。Pod が作り直されても、データはここに残る。
+# 「1Gi の置き場所がほしい」と申し込むと、kind に入っている local-path-provisioner がノードの中に用意する。
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: db-data
+spec:
+  # 1つのノードからだけ読み書きできる。PostgreSQL は複数のプロセスで同じデータを書いてはいけないので、これでよい。
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+spec:
+  # PostgreSQL は1つだけ。2つにしても、同じデータを分け合って動くわけではない。
+  replicas: 1
+  # 更新するとき、古い Pod を消してから新しい Pod を作る（デフォルトの RollingUpdate は新しい方を先に作る）。
+  # 先に作ると、古い Pod と新しい Pod が同時に同じデータを開こうとして壊れるおそれがある。
+  strategy:
+    type: Recreate
+  # この Deployment が管理する Pod を、ラベルで見分ける。下の template の labels と一致させる。
+  selector:
+    matchLabels:
+      app: db
+  # 作る Pod のひな形。
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: POSTGRES_DB
+            # app と同じ Secret の同じキーを参照するので、パスワードが食い違わない。
+            # ただし compose と同じく、使われるのはデータが空で初期化するときだけ。
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: todo-secret
+                  key: POSTGRES_PASSWORD
+            # データはボリュームの中のサブディレクトリに置く。
+            # ボリュームの一番上に別のファイル（lost+found など）があると、初期化が失敗することがあるため。
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          # compose の healthcheck と同じ確認。通るまで Service の転送先に入らない。
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\""]
+            periodSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: db-data
+---
+# app から「db:5432」で接続するための Service。
+# Pod の IP は作り直すたびに変わるが、Service の名前は変わらない。
+# selector に一致するラベルを持ち、Ready な Pod に転送する。
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  selector:
+    app: db
+  ports:
+    - port: 5432
+      targetPort: 5432

@@ -1,0 +1,12 @@
+# 見られても困らない設定の値。kubectl get configmap todo-config -o yaml で、クラスタを操作できる人なら誰でも中身を読める。
+# パスワードと JWT の鍵は Secret（todo-secret）に入れる。Secret は Git に入れず、k8s/README.md の手順どおり kubectl で作る。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-config
+data:
+  POSTGRES_USER: postgres
+  POSTGRES_DB: todo_db
+  # app から見た DB の接続先。db.yaml の Service の名前とポート。
+  DB_HOST: db
+  DB_PORT: "5432"

@@ -1,0 +1,16 @@
+# kind で作るクラスタの設定。
+#   kind create cluster --config k8s/kind/cluster.yaml
+# kind のノードは Docker のコンテナなので、ホスト（自分の PC）からはそのままでは届かない。
+# extraPortMappings で、ホストの 8080 番をノードの 30080 番につなぐ。
+# 30080 番は app の Service（NodePort）が受けるポートなので、
+# localhost:8080 へのリクエストは Service を通って、Ready な Pod にだけ届く。
+# （docker compose の app も 8080 番を使うので、同時には動かせない）
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: todo
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8080
+        protocol: TCP

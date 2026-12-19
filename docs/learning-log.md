@@ -58,3 +58,14 @@
 - 説明できた：DisableAutomaticPing がないと gorm.Open の中の Ping が失敗して終了し、リトライまでたどり着かない ／ try が失敗したあとの ctx.Err() のチェックは誤解を招くログを防ぐためで、止める役目は select の ctx.Done() ／ Readyz が shuttingDown を先に見るので、MarkDBReady が後から呼ばれてもシャットダウン中は 503 ／ DB 準備前に直接 /todos を呼ぶと、接続エラーでもテーブルがなくても 503（h.DB は nil ではないので panic しない） ／ <-dbDone は ctx のキャンセルで抜けるので止まらない
 - あいまいだった／間違えていた：準備前のリクエストは、最初「つながっていない場合」だけを考えていた（マイグレーション前でテーブルがない場合は、追加の質問で答えられた）
 - 次に確認すること：Step 2 の kind で、DB を後から起動して READY 0/1 → 1/1 になるのを見る ／ startupProbe との使い分け ／ 実際の PostgreSQL でつながるまでの流れと、SIGTERM でリトライが止まる動きは、まだ動かして確かめていない
+
+## 2026-12-18 Step 2：compose から K8s リソースへの置き換え（design）
+- 説明できた：Deployment は「このイメージを◯個動かし続ける」、Service は他の Pod から接続する名前とポート、Secret は .env にあった秘密の値の置き場所 ／ POSTGRES_USER・POSTGRES_DB は ConfigMap、POSTGRES_PASSWORD・JWT_SECRET は Secret（漏れたら困るかで分ける） ／ DATABASE_URL はパスワードだけ Secret に置き、K8s 側で1本にまとめてアプリには今までどおり渡す ／ 環境変数はコンテナの起動時に一度だけ入り、os.Getenv のたびに問い合わせはしない
+- あいまいだった／間違えていた：最初は4つのリソースの役割が分からなかった（Service と ConfigMap を取り違えた） ／ 「見えたらまずい」の相手はアプリのユーザーではなく、クラスタを操作できる人 ／ アプリで組み立てる案を「Go と K8s の往復が無駄」と考えた（実際は往復しない） ／ Secret を変えても動いている Pod の環境変数は変わらず、作り直しが必要
+- 次に確認すること：実装後に `/learn review` ／ `$(VAR)` で参照する変数は先に定義する必要があること ／ パスワードに記号が入ると接続文字列が壊れる場合があること ／ kind で作ったイメージを、レジストリを使わずにクラスタへ渡す方法（kind load）と imagePullPolicy ／ DB のデータを残すための PersistentVolumeClaim（compose の volumes に当たる） ／ Secret は暗号化されているのか
+
+## 2026-12-20 Step 2：kind で動かして、Pod の削除とローリングアップデートを見る（実際に動かして確認）
+- 説明できた：Pod を消すと ReplicaSet が DESIRED（2）と CURRENT（1）の差に気づいて新しい Pod を作る ／ ReplicaSet は template を元にできている ／ rollout restart では Deployment が新旧の ReplicaSet の DESIRED を上げ下げする ／ 全部が止まらないように1つずつ入れ替える ／ 古い ReplicaSet を残すのは、すぐ前の状態に戻すため
+- あいまいだった／間違えていた：Pod がどの順番で消えていくのか（Terminating → SIGTERM → アプリの片付け → Completed）は、出力を一行ずつ読んで確認した ／ ReplicaSet を作ったのは kubectl ではなく Deployment ／ Terminating の Pod は CURRENT に数えないので、古い Pod が消えるのを待たずに新しい Pod が作られる ／ 新しい Pod が Ready（/readyz が 200）になってから古い方を減らすので、Step 1 の「マイグレーションが終わるまで 503」が効いている
+- つまずいたこと（環境）：WSL では winget が使えない ／ Docker Desktop の WSL integration ／ 既定のディストリビューションが docker-desktop-data で、wsl -u root が失敗した ／ get pods -w は表を書き換えず行を足すので、止まって見えた ／ Secret の確認で、値の末尾に改行がないので cat -A の出力がプロンプトにくっついた（AIの案内の誤り）
+- 次に確認すること：DB を止めて readiness が落ち、endpointslices から外れるのを見る（まだやっていない） ／ `--config` なしで kind create cluster したら localhost:8080 はどうなるか ／ Service がどう Pod を見つけるか（label selector） ／ Secret は暗号化されているのか（base64 -d で読めた） ／ db を Deployment ではなく StatefulSet にする理由

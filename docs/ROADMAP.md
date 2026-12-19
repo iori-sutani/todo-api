@@ -32,10 +32,10 @@
 
 ## Step 2：kind で K8s に載せる
 
-- [ ] kind でクラスタを作る
-- [ ] Todo API と PostgreSQL を Deployment / Service で動かす（`k8s/` ディレクトリ）
-- [ ] 設定は ConfigMap、秘密情報は Secret で渡す
-- [ ] liveness / readiness probe に Step 1 で作ったエンドポイントを使う
+- [x] kind でクラスタを作る
+- [x] Todo API と PostgreSQL を Deployment / Service で動かす（`k8s/` ディレクトリ）
+- [x] 設定は ConfigMap、秘密情報は Secret で渡す
+- [x] liveness / readiness probe に Step 1 で作ったエンドポイントを使う
 - [ ] 確認：Pod を消すと自動で戻る ／ DB を止めると readiness が落ちて Service から外れる
 - [ ] README に手順と「何が起きて、なぜそうなるか」を書く
 
