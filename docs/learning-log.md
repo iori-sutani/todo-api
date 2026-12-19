@@ -69,3 +69,8 @@
 - あいまいだった／間違えていた：Pod がどの順番で消えていくのか（Terminating → SIGTERM → アプリの片付け → Completed）は、出力を一行ずつ読んで確認した ／ ReplicaSet を作ったのは kubectl ではなく Deployment ／ Terminating の Pod は CURRENT に数えないので、古い Pod が消えるのを待たずに新しい Pod が作られる ／ 新しい Pod が Ready（/readyz が 200）になってから古い方を減らすので、Step 1 の「マイグレーションが終わるまで 503」が効いている
 - つまずいたこと（環境）：WSL では winget が使えない ／ Docker Desktop の WSL integration ／ 既定のディストリビューションが docker-desktop-data で、wsl -u root が失敗した ／ get pods -w は表を書き換えず行を足すので、止まって見えた ／ Secret の確認で、値の末尾に改行がないので cat -A の出力がプロンプトにくっついた（AIの案内の誤り）
 - 次に確認すること：DB を止めて readiness が落ち、endpointslices から外れるのを見る（まだやっていない） ／ `--config` なしで kind create cluster したら localhost:8080 はどうなるか ／ Service がどう Pod を見つけるか（label selector） ／ Secret は暗号化されているのか（base64 -d で読めた） ／ db を Deployment ではなく StatefulSet にする理由
+
+## 2026-12-20 Step 2：DB を止めて readiness の動きを見る（実際に動かして確認）
+- 説明できた：DB を止めても RESTARTS は増えず 0/1 になる（/healthz は DB を見ない） ／ DB を戻すと自分で 200 に戻る
+- あいまいだった／間違えていた：「503 が返る」と予想したが、実際は 503 → 000 → 200。503 を返すのはアプリで、転送先から外れる（probe 5秒 × 2回）までのあいだだけ。外れたあとはどの Pod にも届かず、誰も応答しない（000）
+- 次に確認すること：全部の Pod が同じ DB に頼っていると、DB が止まると全部が同時に外れてサービス全体が接続できなくなる。readiness で共有の依存先を見るのがよいのか ／ README に「何が起きて、なぜそうなるか」を書く ／ Service がどう Pod を見つけるか（label selector） ／ Secret は暗号化されているのか
