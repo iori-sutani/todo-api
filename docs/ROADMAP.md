@@ -37,7 +37,7 @@
 - [x] 設定は ConfigMap、秘密情報は Secret で渡す
 - [x] liveness / readiness probe に Step 1 で作ったエンドポイントを使う
 - [x] 確認：Pod を消すと自動で戻る ／ DB を止めると readiness が落ちて Service から外れる
-- [ ] README に手順と「何が起きて、なぜそうなるか」を書く
+- [x] README に手順と「何が起きて、なぜそうなるか」を書く
 
 **説明できるようになりたいこと**：Deployment / ReplicaSet / Pod の関係 ／ Service がどう Pod を見つけるか（label selector） ／ Secret は暗号化されているのか
 

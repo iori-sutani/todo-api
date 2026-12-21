@@ -74,3 +74,8 @@
 - 説明できた：DB を止めても RESTARTS は増えず 0/1 になる（/healthz は DB を見ない） ／ DB を戻すと自分で 200 に戻る
 - あいまいだった／間違えていた：「503 が返る」と予想したが、実際は 503 → 000 → 200。503 を返すのはアプリで、転送先から外れる（probe 5秒 × 2回）までのあいだだけ。外れたあとはどの Pod にも届かず、誰も応答しない（000）
 - 次に確認すること：全部の Pod が同じ DB に頼っていると、DB が止まると全部が同時に外れてサービス全体が接続できなくなる。readiness で共有の依存先を見るのがよいのか ／ README に「何が起きて、なぜそうなるか」を書く ／ Service がどう Pod を見つけるか（label selector） ／ Secret は暗号化されているのか
+
+## 2026-12-21 Step 2：Service と Pod のつながり、Secret、readiness で見るもの（review）
+- 説明できた：Service は selector に一致するラベルの Pod に転送する。Pod のラベルだけ変えると、Pod は Running 1/1 でも転送先が0個になり 000 になる ／ Secret は base64 なだけで暗号化ではない。種類が分かれているので、RBAC で ConfigMap は読めて Secret は読めない、という権限を作れる ／ readiness で共有の DB を見ると、DB が止まったとき全部の Pod が同時に外れて 000 になる。外れなければアプリがエラーを返せるので、呼び出し側は扱いやすい
+- あいまいだった／間違えていた：Service が Pod を選ぶ手がかりを最初は port と答えた（port は「何番に」、selector は「どの Pod に」） ／ Pod は動くが届かない、とまでは最初は言えなかった ／ Secret を分ける意味は RBAC という言葉まで出なかった（etcd の Encryption at Rest、外部の Secret 管理は AI が補足）
+- 次に確認すること：readiness で共有の依存先を見るかどうかのトレードオフ（起動時やローリングアップデートでは DB を見る利点がある。折衷案：一度 Ready になったら DB が止まっても外れない）を自分の言葉で説明する ／ つながらないときは endpointslices を見てラベルの食い違いを疑う ／ db を StatefulSet にする理由 ／ `--config` なしで kind create cluster したら localhost:8080 はどうなるか
