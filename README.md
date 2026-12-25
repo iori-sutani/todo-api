@@ -2,6 +2,7 @@
 
 > 課題として提出した時点の版（GraphQL エンドポイントと CLI ツールを含む）は、タグ `assignment-submission` に残しています。
 > 現在は Kubernetes に載せる準備（[docs/ROADMAP.md](docs/ROADMAP.md)）に集中するため、GraphQL と CLI は削除しました。以下の「生成AIの使用について」〜「考察」は提出時の記述です。
+> この Todo API を Kubernetes に自動で載せる Custom Controller は、別のリポジトリ [todoapp-controller](https://github.com/iori-sutani/todoapp-controller) で作っています（ロードマップの Step 3）。
 
 ## 生成AIの使用について
 

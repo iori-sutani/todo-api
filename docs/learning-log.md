@@ -84,3 +84,18 @@
 - 分かったこと：アプリは YAML を読まない。YAML を読むのは kubectl で、API サーバーに送って etcd に保存したあとは、コントローラーと kubelet がその内容どおりに Pod を作る。アプリに届くのは環境変数・HTTP（probe）・SIGTERM だけ ／ main.go の Todo API のサーバーと K8s の API サーバー（kube-apiserver）は別物。K8s の API サーバーは kind が kube-system に Static Pod として用意していて、kubelet がノードの /etc/kubernetes/manifests を読んで起動する ／ main.go と app.yaml は import でつながっているのではなく、ポート 8080、/healthz・/readyz、DATABASE_URL・JWT_SECRET などの同じ値を両方に書いて揃えている（約束）。片方だけ変えると、エラーで教えてくれないまま壊れる ／ コードはイメージになって K8s に渡る。Dockerfile はイメージの作り方で、K8s は Dockerfile を読まない ／ イメージの名前は Dockerfile ではなく `docker build -t todo-api:dev .` の -t で付ける。`.` は材料のフォルダで、ここの Dockerfile が読まれる。名前が付くのは最後のステージ（server だけが入ったイメージ） ／ docker build・kind load・app.yaml の image の3か所が同じ名前でつながっている
 - あいまいだった／間違えていた：main.go のサーバーと K8s の API サーバーを同じものだと思っていた ／ Dockerfile が橋渡しだと考えた（橋はイメージで、Dockerfile はそのレシピ。動かし方の約束は Dockerfile を通らない） ／ イメージの名前が Dockerfile に書いていない理由
 - 次に確認すること：kind のクラスタで `kubectl get pods -n kube-system` と `docker exec todo-control-plane ls /etc/kubernetes/manifests` を実行して、K8s 自体の部品を見る ／ Step 3 では、自分のプログラムが K8s の API サーバーに話しかける側になる（client-go / controller-runtime）
+
+## 2026-12-22 Step 3：Controller はどうやって TodoApp に気づき、何をするか（design）
+- 説明できた：kubectl は TodoApp を API サーバーに送るだけで、Deployment を作るのは自分の Controller ／ 定期的に全部取りに行く作り（ポーリング）だと、変化に気づくのが遅れ、API サーバーの負荷も大きくなる ／ 変化があったときに API サーバーから知らせてもらう ／ Controller が止まっていても、再起動したら最初に全部取ってくるので取りこぼさない ／ Reconcile は「なければ作る、違えば spec に直す、同じなら何もしない」。何度呼ばれても結果が同じ（冪等性）
+- あいまいだった／間違えていた：最初は「Controller が定期的に見に行く」と答えた（正しくは、Controller の方から API サーバーにつないで接続を開いたままにし、変化を API サーバーが流してくる watch。API サーバーは Controller の住所を知らない。controller-runtime では Informer が List → Watch とキャッシュを受け持つ） ／ 「作る」だけの Reconcile だと2回目に同じ名前で失敗する、という点はヒントが必要だった
+- 次に確認すること：TodoApp の spec に何を書き、status に何を返すか ／ OwnerReference とガベージコレクション ／ Deployment が手で消されたことに Controller はどう気づくか（TodoApp ではなく Deployment の変化を見る） ／ kubebuilder のプロジェクトを別リポジトリに作る
+
+## 2026-12-23 Step 3：TodoApp の spec と status の設計（design）
+- 説明できた：使う人が変えたい値（replicas、image）は spec に出し、アプリのコードと揃える値（ポート 8080、/healthz・/readyz の probe）は Controller に固定する（使う人が変えられると、エラーが出ないまま壊れる） ／ 同じ DB を使うと TodoApp どうしでデータが混ざるので、DB の接続先は TodoApp ごとに分ける ／ パスワードは値ではなく Secret の名前を spec に書く。値を書くと TodoApp を読める人全員に見え、RBAC で分けられない ／ spec は使う人、status は Controller が書く。Controller が spec を書き換えると、watch でまた Reconcile が呼ばれ続け、使う人の apply とも上書きし合う
+- あいまいだった／間違えていた：status を spec に置いたときの問題を、最初は「ずれたまま放置されそう」と大まかに答えた（追加の質問で、自分を呼び続けることと上書き合いまで言えた） ／ `+kubebuilder:subresource:status` で status を `/status` からしか書けなくでき、spec が変わったときだけ metadata.generation が増える点は AI が補足
+- 次に確認すること：DB を TodoApp ごとにどう用意するか（Controller が PostgreSQL も作るのか、すでにある DB を指すのか） ／ OwnerReference とガベージコレクション ／ Deployment が手で消されたことに Controller はどう気づくか ／ Git に入りがちな YAML にパスワードを書かない（spec に値を書くもう一つの問題）
+
+## 2026-12-25 Step 3：TodoApp の型（todoapp_types.go）（review）
+- 説明できた：`+kubebuilder:validation:Minimum=0` などのマーカーは `make manifests` で CRD のスキーマに書き写され、API サーバーが etcd に保存する前にはねる（Reconcile まで届かない） ／ 存在しない Secret 名を書いても apply は通り、Pod が起動できずにエラーになる（スキーマが見るのは値の形だけで、ほかのオブジェクトがあるかは見ない） ／ それを使う人に知らせるには、Controller が status の conditions に書く（type・status・reason・message）
+- あいまいだった／間違えていた：Replicas を `*int32` にする理由。「0 が省略されて 1 になる」とは出たが、仕組みは分かっていなかった。`omitempty` は Go が構造体を JSON にするとき、default は API サーバーが受け取ったときに働く。kubectl の YAML は Go の構造体を通らないので 0 のまま残る。困るのは Controller の Update やテストの Create など Go のコードが送るとき（解説のあと、nil なら 1、`ptr.To(int32(0))` なら 0 と答えられた）。AI の最初の質問も「使う人が YAML に書いたとき」としていて不正確だった
+- 次に確認すること：Reconcile で Deployment と Service を作る設計（OwnerReference、Deployment が手で消されたことにどう気づくか） ／ Secret が見つからないときに conditions を書く実装 ／ Secret の値を変えても動いている Pod は変わらない問題を Controller でどう扱うか ／ ネットワークが安定したら WSL で `make test` を実行し、CRD を本物の API サーバーで確かめる
