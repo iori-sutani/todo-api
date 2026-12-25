@@ -10,11 +10,23 @@ K8s では「app の Pod が 2つ動いている状態にしておいて」と�
 
 ```mermaid
 flowchart LR
-    YAML["YAML（あるべき姿）<br/>replicas: 2"] -- "kubectl apply" --> API["API サーバー<br/>（etcd に保存）"]
-    API --> CTRL["コントローラー"]
-    CTRL -- "見る" --> NOW["今の状態<br/>Pod が 1つ"]
-    CTRL -- "ずれている → 1つ作る" --> NOW
+    YAML["YAML（あるべき姿）<br/>Deployment<br/>replicas: 2"] -- "kubectl apply" --> DEP
+
+    subgraph API["API サーバー（etcd に保存されたデータ）"]
+        DEP["Deployment<br/>replicas: 2"]
+        RS["ReplicaSet<br/>replicas: 2"]
+        POD["今の状態<br/>Pod が 1つ"]
+    end
+
+    DEP -- "見る" --> DC["Deployment<br/>コントローラー"]
+    DC -- "なければ作る" --> RS
+    RS -- "見る" --> RC["ReplicaSet<br/>コントローラー"]
+    POD -- "見る" --> RC
+    RC -- "ずれている → 1つ作る" --> POD
 ```
+
+- **Deployment と ReplicaSet はデータ**（あるべき姿）、**コントローラーはそれを見て動くプログラム**
+- コントローラーは Pod のデータを API サーバーに作るところまで。実際にコンテナを起動するのは、ノードの kubelet（1章）
 
 この「見る → 比べる → 合わせる」をずっと繰り返す仕組みを **Reconcile ループ** と呼びます。Pod を消しても戻ってくるのはこの仕組みのおかげです。Step 3 で作る Custom Controller は、このループを自分で書くものです。
 
