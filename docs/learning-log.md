@@ -109,3 +109,8 @@
 - 説明できた：`Owns(&corev1.Service{})` を消しても Service は作られるが、手で消されたときに作り直されない ／ 2 に戻したあとにもう一度 Reconcile が呼ばれても、同じなので何もせず、無限に続かない
 - あいまいだった／間違えていた：Service は Deployment をもとに作られると考えた（どちらも TodoApp から作られる兄弟） ／ Service は Pod を名前で探すと考えた（正しくは Pod の `labels`。`matchLabels` は Deployment が探す側） ／ ラベルが食い違うと Service の探す方に合うと考えた（正しくは転送先が0個になり、つながらない） ／ 名前だけで「自分のもの」と決めると他人のものを書き換えようとすることは、ヒントのあとで答えられた ／ AI の質問とコメントも不正確だった（Deployment の selector は変えられないので、PostgreSQL の例では API サーバーが更新を断る。書き換わるおそれがあるのは Service の方）
 - 次に確認すること：ラベルを「貼る側」と「探す側」に分けて説明する（Step 2 でも一度間違えた） ／ kind で動かし、TodoApp を作ると Todo API が立ち上がることと、Deployment を消すと作り直されることを見る ／ `kubectl get endpointslices` で転送先を見る ／ status に readyReplicas を返す設計
+
+## 2026-12-29 Step 3：kind で Controller を動かす（実際に動かして確認）
+- 確認したこと：先に AI が動かし、そのあと手順に沿って自分でも確認した。TodoApp を1つ作ると Deployment・ReplicaSet・Pod 2つ・Service ができ、`/readyz` が 200 になる ／ Deployment を消すと別の UID で作り直される ／ `kubectl scale` で 5 にしても 2 に戻る ／ TodoApp の replicas を 3 にすると Pod が3つになる ／ TodoApp を消すと Deployment・ReplicaSet・Pod・Service が消え、Step 2 の app と db は残る
+- 気づいたこと：作成直後に `services "todoapp-sample" already exists` のエラーが1回出た。Controller は手元のキャッシュを読むので、作ったばかりの Service がまだ載っていなかったと考えられる。リトライで直り、続かなかった ／ `kubectl get todoapp` の READY が空なのは、status をまだ書いていないため
+- 次に確認すること：Pod のラベルを書き換えると、Pod の数と転送先がどう変わるか、TodoApp を消してもその Pod だけ残るのはなぜかを、自分の言葉で説明する（理由の答え合わせはまだ） ／ status に readyReplicas を返す設計 ／ Controller はクラスタの外で管理者の権限で動かしたので、足した RBAC の権限だけで動くかはまだ確かめていない

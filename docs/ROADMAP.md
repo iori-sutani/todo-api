@@ -47,7 +47,7 @@
 - [x] `TodoApp` CRD を作る。spec に replicas や DB の接続先を書く
 - [x] Reconcile で Deployment / Service を作る・更新する（OwnerReference を付ける）
 - [ ] `status` に readyReplicas などを返す
-- [ ] 確認：CR を作ると Todo API が立ち上がる ／ Deployment を手で消すと作り直される
+- [x] 確認：CR を作ると Todo API が立ち上がる ／ Deployment を手で消すと作り直される
 
 **説明できるようになりたいこと**：Reconciliation Loop（宣言的API、何度実行しても結果が同じになる冪等性） ／ Reconcile が呼ばれるきっかけ ／ OwnerReference とガベージコレクション ／ status と spec の分け方
 
