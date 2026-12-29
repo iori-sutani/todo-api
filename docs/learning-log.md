@@ -114,3 +114,13 @@
 - 確認したこと：先に AI が動かし、そのあと手順に沿って自分でも確認した。TodoApp を1つ作ると Deployment・ReplicaSet・Pod 2つ・Service ができ、`/readyz` が 200 になる ／ Deployment を消すと別の UID で作り直される ／ `kubectl scale` で 5 にしても 2 に戻る ／ TodoApp の replicas を 3 にすると Pod が3つになる ／ TodoApp を消すと Deployment・ReplicaSet・Pod・Service が消え、Step 2 の app と db は残る
 - 気づいたこと：作成直後に `services "todoapp-sample" already exists` のエラーが1回出た。Controller は手元のキャッシュを読むので、作ったばかりの Service がまだ載っていなかったと考えられる。リトライで直り、続かなかった ／ `kubectl get todoapp` の READY が空なのは、status をまだ書いていないため
 - 次に確認すること：Pod のラベルを書き換えると、Pod の数と転送先がどう変わるか、TodoApp を消してもその Pod だけ残るのはなぜかを、自分の言葉で説明する（理由の答え合わせはまだ） ／ status に readyReplicas を返す設計 ／ Controller はクラスタの外で管理者の権限で動かしたので、足した RBAC の権限だけで動くかはまだ確かめていない
+
+## 2026-12-29 Step 3：status に readyReplicas と conditions を返す設計（design）
+- 説明できた：Pod のラベルを書き換えると ReplicaSet からは1個に見えるので1つ作り、全体で3個になる ／ readyReplicas は自分で Pod を数えず、Deployment の status から写す ／ Owns は Deployment のどこが変わっても（spec でも status でも）知らせる ／ READY が 0 のままだと、Ready でないことは分かるが原因は分からない
+- あいまいだった／間違えていた：Pod が Ready になったあと、何がきっかけで Reconcile が呼ばれるかは最初は分からなかった。数えた結果が入る場所を spec と答えた（正しくは status。spec は「こうなってほしい」、status は「今こうなっている」） ／ 札を変えた Pod が TodoApp を消しても残る理由（管理から外れるときに OwnerReference も外される）と、conditions に理由とメッセージを書くことは AI が補足
+- 次に確認すること：「Pod が Ready → Deployment の status → Owns → Reconcile → TodoApp の status」の流れを、何も見ずに説明する ／ Secret が見つからないことを具体的に書くには権限が要る。親切さと権限のどちらを取るか ／ status の実装後に `/learn review`
+
+## 2026-12-29 Step 3：status の実装（updateStatus / setStatus）（review）
+- 説明できた：Pod の変化は Deployment の status → TodoApp の status の順に写る ／ `before` を取っておかないと前と同じかを比べられず、毎回書くと API サーバーに負担がかかる（ヒントのあと） ／ `apply` がエラーを返すと、そこで return するので status は更新されない（ヒントのあと）
+- あいまいだった／間違えていた：Pod が Ready でなくなってから READY の表示が変わるまでに、API サーバーと自作の Controller が何をするかは、最初は分からなかった（部品どうしは直接話さず、全員が API サーバーのデータを読み書きする） ／ Pod が Ready でないだけなら数は足りているので、作り直しの指示は出ない ／ Deployment の status と TodoApp の status の違い（書く人と、誰のための報告か） ／ 失敗したときに conditions に理由を書くことは AI が解説 ／ AI のコメントも不正確だった（中身が同じ Update は変化として扱われないので、毎回書いても無限には続かない。困るのは無駄な通信）
+- 次に確認すること：Pod → Deployment → TodoApp と status が上がっていく流れを、何も見ずに説明する ／ 失敗の理由を conditions に書く直し ／ kind で READY が 0 から 2 に変わるのを見る ／ Secret の名前を間違えたときの `kubectl describe todoapp` を見る
