@@ -99,3 +99,13 @@
 - 説明できた：`+kubebuilder:validation:Minimum=0` などのマーカーは `make manifests` で CRD のスキーマに書き写され、API サーバーが etcd に保存する前にはねる（Reconcile まで届かない） ／ 存在しない Secret 名を書いても apply は通り、Pod が起動できずにエラーになる（スキーマが見るのは値の形だけで、ほかのオブジェクトがあるかは見ない） ／ それを使う人に知らせるには、Controller が status の conditions に書く（type・status・reason・message）
 - あいまいだった／間違えていた：Replicas を `*int32` にする理由。「0 が省略されて 1 になる」とは出たが、仕組みは分かっていなかった。`omitempty` は Go が構造体を JSON にするとき、default は API サーバーが受け取ったときに働く。kubectl の YAML は Go の構造体を通らないので 0 のまま残る。困るのは Controller の Update やテストの Create など Go のコードが送るとき（解説のあと、nil なら 1、`ptr.To(int32(0))` なら 0 と答えられた）。AI の最初の質問も「使う人が YAML に書いたとき」としていて不正確だった
 - 次に確認すること：Reconcile で Deployment と Service を作る設計（OwnerReference、Deployment が手で消されたことにどう気づくか） ／ Secret が見つからないときに conditions を書く実装 ／ Secret の値を変えても動いている Pod は変わらない問題を Controller でどう扱うか ／ ネットワークが安定したら WSL で `make test` を実行し、CRD を本物の API サーバーで確かめる
+
+## 2026-12-29 Step 3：Reconcile で Deployment を作る・直す設計と OwnerReference（design）
+- 説明できた：TodoApp だけを watch していると、Deployment を消されても Reconcile が呼ばれず、そのままになる ／ ひな形を別に保存する必要はなく（TodoApp の spec と Controller のコードから組み立てられる）、足りないのは消えたことを知らせる仕組み ／ `kubectl scale` で 5 にされても、TodoApp の 2 と見比べて 2 に戻す
+- あいまいだった／間違えていた：最初は「ひな形を保存しておけばよい」と考えた ／ Deployment に持ち主の TodoApp を書いておくこと（OwnerReference）はヒントのあとで答えられた ／ TodoApp を消すと下のものも全部消え、消すコードは要らないことも、ヒントのあとで答えられた（ガベージコレクターという名前は AI が補足） ／ Reconcile がいつ呼ばれるかは確認が必要だった（For と Owns の対象の変化、Controller の起動時、エラーのあとのリトライ。渡されるのは「何が起きたか」ではなく「どの TodoApp か」だけ）
+- 次に確認すること：Reconcile が呼ばれるきっかけを、表を見ずに言えるか ／ OwnerReference の2つの役目（持ち主を見つける、ガベージコレクション）を自分の言葉で説明する ／ 直したあとにもう一度 Reconcile が呼ばれても、なぜ無限に続かないか ／ Reconcile の実装後に `/learn review`
+
+## 2026-12-29 Step 3：Reconcile の実装（todoapp_controller.go / resources.go）（review）
+- 説明できた：`Owns(&corev1.Service{})` を消しても Service は作られるが、手で消されたときに作り直されない ／ 2 に戻したあとにもう一度 Reconcile が呼ばれても、同じなので何もせず、無限に続かない
+- あいまいだった／間違えていた：Service は Deployment をもとに作られると考えた（どちらも TodoApp から作られる兄弟） ／ Service は Pod を名前で探すと考えた（正しくは Pod の `labels`。`matchLabels` は Deployment が探す側） ／ ラベルが食い違うと Service の探す方に合うと考えた（正しくは転送先が0個になり、つながらない） ／ 名前だけで「自分のもの」と決めると他人のものを書き換えようとすることは、ヒントのあとで答えられた ／ AI の質問とコメントも不正確だった（Deployment の selector は変えられないので、PostgreSQL の例では API サーバーが更新を断る。書き換わるおそれがあるのは Service の方）
+- 次に確認すること：ラベルを「貼る側」と「探す側」に分けて説明する（Step 2 でも一度間違えた） ／ kind で動かし、TodoApp を作ると Todo API が立ち上がることと、Deployment を消すと作り直されることを見る ／ `kubectl get endpointslices` で転送先を見る ／ status に readyReplicas を返す設計
